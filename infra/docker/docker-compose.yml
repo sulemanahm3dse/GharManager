@@ -1,0 +1,88 @@
+name: gharmanager
+
+services:
+  postgres:
+    image: docker.io/library/postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-gharmanager}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-gharmanager}
+      POSTGRES_DB: ${POSTGRES_DB:-gharmanager}
+    ports:
+      - "5432:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-gharmanager} -d ${POSTGRES_DB:-gharmanager}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  api:
+    build:
+      context: ../..
+      dockerfile: infra/docker/Dockerfile.api
+    restart: unless-stopped
+    env_file:
+      - ../../.env
+    environment:
+      DATABASE_URL: postgresql://${POSTGRES_USER:-gharmanager}:${POSTGRES_PASSWORD:-gharmanager}@postgres:5432/${POSTGRES_DB:-gharmanager}?schema=public
+      STORAGE_ROOT: /data/uploads
+      WEB_ORIGIN: ${WEB_ORIGIN:-http://localhost:3000}
+      PORT: 3001
+    volumes:
+      - uploads:/data/uploads
+    ports:
+      - "3001:3001"
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  web:
+    build:
+      context: ../..
+      dockerfile: infra/docker/Dockerfile.web
+    restart: unless-stopped
+    environment:
+      API_INTERNAL_ORIGIN: http://api:3001
+      NEXT_PUBLIC_API_BASE_URL: /api/v1
+    ports:
+      - "3000:3000"
+    depends_on:
+      - api
+
+  caddy:
+    image: docker.io/library/caddy:2-alpine
+    profiles: ["proxy"]
+    restart: unless-stopped
+    ports:
+      - "8080:80"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+    depends_on:
+      - web
+      - api
+
+  backup:
+    image: docker.io/library/postgres:16-alpine
+    profiles: ["backup"]
+    env_file:
+      - ../../.env
+    environment:
+      PGHOST: postgres
+      PGUSER: ${POSTGRES_USER:-gharmanager}
+      PGPASSWORD: ${POSTGRES_PASSWORD:-gharmanager}
+      PGDATABASE: ${POSTGRES_DB:-gharmanager}
+    volumes:
+      - ./backup.sh:/backup.sh:ro
+      - backups:/backups
+      - uploads:/data/uploads:ro
+    entrypoint: ["/bin/sh", "/backup.sh"]
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+volumes:
+  pgdata:
+  uploads:
+  backups:

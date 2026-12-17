@@ -1,0 +1,105 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: gharmanager
+          POSTGRES_PASSWORD: gharmanager
+          POSTGRES_DB: gharmanager
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U gharmanager -d gharmanager"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+
+    env:
+      DATABASE_URL: postgresql://gharmanager:gharmanager@localhost:5432/gharmanager?schema=public
+      JWT_ACCESS_SECRET: ci-access-secret-change-me
+      JWT_REFRESH_SECRET: ci-refresh-secret-change-me
+      STORAGE_ROOT: /tmp/gharmanager-uploads
+      WEB_ORIGIN: http://localhost:3000
+      NEXT_PUBLIC_API_BASE_URL: /api/v1
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 9
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+
+      - name: Install
+        run: pnpm install --frozen-lockfile
+
+      - name: Build shared
+        run: pnpm --filter @gharmanager/shared build
+
+      - name: Lint
+        run: pnpm lint
+
+      - name: Typecheck
+        run: pnpm typecheck
+
+      - name: Unit tests
+        run: pnpm test
+
+      - name: Prisma migrate
+        run: pnpm --filter @gharmanager/api exec prisma migrate deploy
+
+      - name: Prisma generate
+        run: pnpm --filter @gharmanager/api exec prisma generate
+
+      - name: API e2e (auth + households)
+        run: pnpm --filter @gharmanager/api test:e2e
+
+      - name: Build apps
+        run: pnpm build
+
+      - name: Install Playwright browser
+        run: pnpm --filter @gharmanager/web exec playwright install --with-deps chromium
+
+      - name: Start API
+        run: |
+          mkdir -p /tmp/gharmanager-uploads
+          pnpm --filter @gharmanager/api start &
+          for i in $(seq 1 30); do
+            if curl -sf http://localhost:3001/api/v1/health/live; then exit 0; fi
+            sleep 1
+          done
+          echo "API failed to become ready" >&2
+          exit 1
+
+      - name: Start web
+        run: |
+          pnpm --filter @gharmanager/web start &
+          for i in $(seq 1 60); do
+            if curl -sf http://localhost:3000 >/dev/null; then exit 0; fi
+            sleep 1
+          done
+          echo "Web failed to become ready" >&2
+          exit 1
+
+      - name: Playwright smoke
+        run: pnpm --filter @gharmanager/web test:e2e
+        env:
+          CI: true
+          PLAYWRIGHT_BASE_URL: http://localhost:3000

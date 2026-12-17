@@ -1,0 +1,968 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// --- Enums (M001) ---
+
+enum UserStatus {
+  ACTIVE
+  PENDING_DELETION
+  DELETED
+}
+
+enum AuthTokenType {
+  PASSWORD_RESET
+  EMAIL_VERIFY
+}
+
+enum MemberRole {
+  OWNER
+  ADMIN
+  MEMBER
+}
+
+enum MemberStatus {
+  ACTIVE
+  LEFT
+  REMOVED
+}
+
+enum InvitationStatus {
+  PENDING
+  ACCEPTED
+  EXPIRED
+  REVOKED
+}
+
+enum PaymentMethodType {
+  CASH
+  BANK_TRANSFER
+  DEBIT_CARD
+  CREDIT_CARD
+  WALLET
+  OTHER
+}
+
+enum ExpenseSource {
+  MANUAL
+  RECURRING
+  UTILITY_PAYMENT
+  GROCERY_TRIP
+  MAINTENANCE
+}
+
+enum RecordStatus {
+  ACTIVE
+  VOID
+}
+
+enum RecurrenceFrequency {
+  WEEKLY
+  MONTHLY
+  YEARLY
+}
+
+enum RecurringExpenseStatus {
+  ACTIVE
+  PAUSED
+  ENDED
+}
+
+enum RecurringOccurrenceStatus {
+  PLANNED
+  CONFIRMED
+  SKIPPED
+}
+
+enum UtilityType {
+  ELECTRICITY
+  GAS
+  WATER
+  INTERNET
+  MOBILE
+  OTHER
+}
+
+enum BillStatus {
+  OPEN
+  PARTIALLY_PAID
+  PAID
+  VOID
+}
+
+enum ShoppingListStatus {
+  OPEN
+  COMPLETED
+  ARCHIVED
+}
+
+enum MaintenanceTaskStatus {
+  PENDING
+  DONE
+  CANCELLED
+}
+
+enum RecurrenceUnit {
+  DAY
+  WEEK
+  MONTH
+  YEAR
+}
+
+enum RecurrenceBasis {
+  FROM_COMPLETION
+  FIXED
+}
+
+enum ReminderType {
+  UTILITY_BILL_DUE
+  RECURRING_EXPENSE
+  RENT
+  STAFF_SALARY
+  MAINTENANCE
+  GROCERY
+  CUSTOM
+}
+
+enum ReminderAudience {
+  HOUSEHOLD
+  MEMBER
+}
+
+enum ReminderStatus {
+  ACTIVE
+  CANCELLED
+  COMPLETED
+}
+
+enum ReminderOccurrenceStatus {
+  PENDING
+  PROCESSING
+  DELIVERED
+  FAILED
+  CANCELLED
+}
+
+enum NotificationChannel {
+  IN_APP
+  PUSH
+  EMAIL
+}
+
+enum DeliveryStatus {
+  PENDING
+  SENT
+  FAILED
+  SKIPPED
+}
+
+enum AttachmentEntityType {
+  EXPENSE
+  UTILITY_BILL
+  MAINTENANCE_COMPLETION
+}
+
+enum DataExportScope {
+  HOUSEHOLD
+  ACCOUNT
+}
+
+enum DataExportStatus {
+  PENDING
+  PROCESSING
+  READY
+  FAILED
+  EXPIRED
+}
+
+enum IdempotencyStatus {
+  IN_PROGRESS
+  COMPLETED
+}
+
+// --- M002: Identity ---
+
+model User {
+  id                   String     @id @db.Uuid
+  email                String     @unique @db.Citext
+  passwordHash         String     @map("password_hash")
+  fullName             String     @map("full_name")
+  phone                String?
+  locale               String     @default("en")
+  emailVerifiedAt      DateTime?  @map("email_verified_at") @db.Timestamptz(6)
+  termsAcceptedAt      DateTime   @map("terms_accepted_at") @db.Timestamptz(6)
+  status               UserStatus @default(ACTIVE)
+  deletionScheduledAt  DateTime?  @map("deletion_scheduled_at") @db.Timestamptz(6)
+  deletedAt            DateTime?  @map("deleted_at") @db.Timestamptz(6)
+  createdAt            DateTime   @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt            DateTime   @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  sessions                 UserSession[]
+  authTokens               AuthToken[]
+  memberships              HouseholdMember[]
+  createdHouseholds        Household[]              @relation("HouseholdCreator")
+  auditLogs                AuditLog[]
+  idempotencyKeys          IdempotencyKey[]
+  lastAcceptedInvites      Invitation[]             @relation("InviteAcceptor")
+  notifications            Notification[]
+  pushSubscriptions        PushSubscription[]
+  notificationPreferences  NotificationPreference[]
+
+  @@map("users")
+}
+
+model UserSession {
+  id                   String    @id @db.Uuid
+  userId               String    @map("user_id") @db.Uuid
+  refreshHash          String    @unique @map("refresh_hash")
+  previousRefreshHash  String?   @map("previous_refresh_hash")
+  rotatedAt            DateTime  @default(now()) @map("rotated_at") @db.Timestamptz(6)
+  userAgent            String?   @map("user_agent")
+  ipHash               String?   @map("ip_hash")
+  lastUsedAt           DateTime  @default(now()) @map("last_used_at") @db.Timestamptz(6)
+  expiresAt            DateTime  @map("expires_at") @db.Timestamptz(6)
+  absoluteExpiresAt    DateTime  @map("absolute_expires_at") @db.Timestamptz(6)
+  revokedAt            DateTime? @map("revoked_at") @db.Timestamptz(6)
+  createdAt            DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Restrict)
+
+  @@index([userId])
+  @@map("user_sessions")
+}
+
+model AuthToken {
+  id        String        @id @db.Uuid
+  userId    String        @map("user_id") @db.Uuid
+  type      AuthTokenType
+  tokenHash String        @unique @map("token_hash")
+  expiresAt DateTime      @map("expires_at") @db.Timestamptz(6)
+  usedAt    DateTime?     @map("used_at") @db.Timestamptz(6)
+  createdAt DateTime      @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Restrict)
+
+  @@index([userId, type])
+  @@map("auth_tokens")
+}
+
+// --- M003: Households ---
+
+model Household {
+  id              String    @id @db.Uuid
+  name            String
+  currency        String    @default("PKR") @db.Char(3)
+  timezone        String    @default("Asia/Karachi")
+  autoCopyBudget  Boolean   @default(true) @map("auto_copy_budget")
+  createdByUserId String    @map("created_by_user_id") @db.Uuid
+  deletedAt       DateTime? @map("deleted_at") @db.Timestamptz(6)
+  purgeAfter      DateTime? @map("purge_after") @db.Timestamptz(6)
+  createdAt       DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt       DateTime  @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  createdBy          User               @relation("HouseholdCreator", fields: [createdByUserId], references: [id], onDelete: Restrict)
+  members            HouseholdMember[]
+  invitations        Invitation[]
+  auditLogs          AuditLog[]
+  idempotencyKeys    IdempotencyKey[]
+  expenseCategories  ExpenseCategory[]
+  paymentMethods     PaymentMethod[]
+  expenses           Expense[]
+  attachments        Attachment[]
+  recurringExpenses  RecurringExpense[]
+  recurringOccurrences RecurringOccurrence[]
+  budgets              Budget[]
+  budgetCategories     BudgetCategory[]
+  utilityProviders     UtilityProvider[]
+  utilityAccounts      UtilityAccount[]
+  utilityBills         UtilityBill[]
+  utilityPayments      UtilityPayment[]
+  meterReadings        MeterReading[]
+  reminders            Reminder[]
+  reminderOccurrences  ReminderOccurrence[]
+  notifications        Notification[]
+  notificationPreferences NotificationPreference[]
+  shoppingLists           ShoppingList[]
+  shoppingListItems       ShoppingListItem[]
+  maintenanceTasks        MaintenanceTask[]
+  maintenanceCompletions  MaintenanceCompletion[]
+
+  @@map("households")
+}
+
+model HouseholdMember {
+  id                String       @id @db.Uuid
+  householdId       String       @map("household_id") @db.Uuid
+  userId            String       @map("user_id") @db.Uuid
+  role              MemberRole
+  status            MemberStatus @default(ACTIVE)
+  displayName       String?      @map("display_name")
+  joinedAt          DateTime     @default(now()) @map("joined_at") @db.Timestamptz(6)
+  removedAt         DateTime?    @map("removed_at") @db.Timestamptz(6)
+  removedByMemberId String?      @map("removed_by_member_id") @db.Uuid
+  createdAt         DateTime     @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt         DateTime     @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  household   Household    @relation(fields: [householdId], references: [id], onDelete: Restrict)
+  user        User         @relation(fields: [userId], references: [id], onDelete: Restrict)
+  invitations Invitation[] @relation("InviteSender")
+
+  expensesCreated Expense[] @relation("ExpenseCreator")
+  expensesPaid    Expense[] @relation("ExpensePayer")
+  expensesVoided  Expense[] @relation("ExpenseVoider")
+  attachmentsUploaded Attachment[] @relation("AttachmentUploader")
+  recurringCreated RecurringExpense[] @relation("RecurringCreator")
+  recurringPaidBy RecurringExpense[] @relation("RecurringPayer")
+  occurrencesResolved RecurringOccurrence[] @relation("OccurrenceResolver")
+  budgetsCreated Budget[] @relation("BudgetCreator")
+
+  billsEntered UtilityBill[] @relation("BillEnterer")
+  billsVoided UtilityBill[] @relation("BillVoider")
+  paymentsCreated UtilityPayment[] @relation("PaymentCreator")
+  paymentsVoided UtilityPayment[] @relation("PaymentVoider")
+  paymentsPaid UtilityPayment[] @relation("PaymentPayer")
+  readingsRecorded MeterReading[] @relation("ReadingRecorder")
+  remindersCreated Reminder[] @relation("ReminderCreator")
+  remindersTargeted Reminder[] @relation("ReminderTarget")
+  shoppingListsCreated ShoppingList[] @relation("ShoppingListCreator")
+  maintenanceTasksCreated MaintenanceTask[] @relation("MaintenanceTaskCreator")
+  maintenanceCompletionsCompleted MaintenanceCompletion[] @relation("MaintenanceCompletionCompleter")
+  maintenanceCompletionsVoided MaintenanceCompletion[] @relation("MaintenanceCompletionVoider")
+
+  @@unique([householdId, userId])
+  @@unique([householdId, id])
+  @@index([userId])
+  @@map("household_members")
+}
+
+model Invitation {
+  id                   String           @id @db.Uuid
+  householdId          String           @map("household_id") @db.Uuid
+  invitedByMemberId    String           @map("invited_by_member_id") @db.Uuid
+  role                 MemberRole
+  email                String?          @db.Citext
+  tokenHash            String           @unique @map("token_hash")
+  maxUses              Int              @default(1) @map("max_uses") @db.SmallInt
+  useCount             Int              @default(0) @map("use_count") @db.SmallInt
+  status               InvitationStatus @default(PENDING)
+  expiresAt            DateTime         @map("expires_at") @db.Timestamptz(6)
+  lastAcceptedByUserId String?          @map("last_accepted_by_user_id") @db.Uuid
+  lastAcceptedAt       DateTime?        @map("last_accepted_at") @db.Timestamptz(6)
+  createdAt            DateTime         @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt            DateTime         @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  household       Household       @relation(fields: [householdId], references: [id], onDelete: Restrict)
+  invitedByMember HouseholdMember @relation("InviteSender", fields: [householdId, invitedByMemberId], references: [householdId, id], onDelete: Restrict)
+  lastAcceptedBy  User?           @relation("InviteAcceptor", fields: [lastAcceptedByUserId], references: [id], onDelete: Restrict)
+
+  @@index([householdId, status])
+  @@map("invitations")
+}
+
+model AuditLog {
+  id          String   @id @db.Uuid
+  householdId String?  @map("household_id") @db.Uuid
+  actorUserId String?  @map("actor_user_id") @db.Uuid
+  action      String
+  entityType  String   @map("entity_type")
+  entityId    String?  @map("entity_id") @db.Uuid
+  before      Json?
+  after       Json?
+  requestId   String?  @map("request_id")
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  household Household? @relation(fields: [householdId], references: [id], onDelete: Restrict)
+  actor     User?      @relation(fields: [actorUserId], references: [id], onDelete: Restrict)
+
+  @@index([householdId, createdAt(sort: Desc)])
+  @@index([entityType, entityId])
+  @@map("audit_logs")
+}
+
+model IdempotencyKey {
+  id           String            @id @db.Uuid
+  userId       String            @map("user_id") @db.Uuid
+  householdId  String?           @map("household_id") @db.Uuid
+  route        String
+  key          String
+  requestHash  String            @map("request_hash")
+  status       IdempotencyStatus @default(IN_PROGRESS)
+  responseCode Int?              @map("response_code") @db.SmallInt
+  responseBody Json?             @map("response_body")
+  expiresAt    DateTime          @map("expires_at") @db.Timestamptz(6)
+  createdAt    DateTime          @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  user      User       @relation(fields: [userId], references: [id], onDelete: Restrict)
+  household Household? @relation(fields: [householdId], references: [id], onDelete: Restrict)
+
+  @@unique([userId, route, key])
+  @@map("idempotency_keys")
+}
+
+// --- M004: Finance lookups ---
+
+model ExpenseCategory {
+  id          String    @id @db.Uuid
+  householdId String    @map("household_id") @db.Uuid
+  name        String
+  systemKey   String?   @map("system_key")
+  color       String?
+  icon        String?
+  sortOrder   Int       @default(0) @map("sort_order")
+  isActive    Boolean   @default(true) @map("is_active")
+  archivedAt  DateTime? @map("archived_at") @db.Timestamptz(6)
+  createdAt   DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt   DateTime  @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  household          Household           @relation(fields: [householdId], references: [id], onDelete: Restrict)
+  expenses           Expense[]
+  recurringExpenses  RecurringExpense[]
+  budgetCategories   BudgetCategory[]
+  utilityAccounts    UtilityAccount[]
+
+  @@unique([householdId, id])
+  @@map("expense_categories")
+}
+
+model PaymentMethod {
+  id          String            @id @db.Uuid
+  householdId String            @map("household_id") @db.Uuid
+  name        String
+  type        PaymentMethodType
+  isActive    Boolean           @default(true) @map("is_active")
+  archivedAt  DateTime?         @map("archived_at") @db.Timestamptz(6)
+  createdAt   DateTime          @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt   DateTime          @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  household         Household          @relation(fields: [householdId], references: [id], onDelete: Restrict)
+  expenses          Expense[]
+  recurringExpenses RecurringExpense[]
+  utilityPayments   UtilityPayment[]
+
+  @@unique([householdId, id])
+  @@map("payment_methods")
+}
+
+model Attachment {
+  id                 String               @id @db.Uuid
+  householdId        String               @map("household_id") @db.Uuid
+  entityType         AttachmentEntityType @map("entity_type")
+  entityId           String               @map("entity_id") @db.Uuid
+  storageKey         String               @unique @map("storage_key")
+  originalFilename   String               @map("original_filename")
+  mimeType           String               @map("mime_type")
+  sizeBytes          Int                  @map("size_bytes")
+  sha256             String
+  uploadedByMemberId String               @map("uploaded_by_member_id") @db.Uuid
+  deletedAt          DateTime?            @map("deleted_at") @db.Timestamptz(6)
+  createdAt          DateTime             @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  household  Household       @relation(fields: [householdId], references: [id], onDelete: Restrict)
+  uploadedBy HouseholdMember @relation("AttachmentUploader", fields: [householdId, uploadedByMemberId], references: [householdId, id], onDelete: Restrict)
+
+  @@index([householdId, entityType, entityId])
+  @@map("attachments")
+}
+
+// --- M005: Expenses + recurring ---
+
+model Expense {
+  id                String        @id @db.Uuid
+  householdId       String        @map("household_id") @db.Uuid
+  categoryId        String        @map("category_id") @db.Uuid
+  paymentMethodId   String?       @map("payment_method_id") @db.Uuid
+  paidByMemberId    String?       @map("paid_by_member_id") @db.Uuid
+  createdByMemberId String        @map("created_by_member_id") @db.Uuid
+  amount            Decimal       @db.Decimal(14, 2)
+  expenseDate       DateTime      @map("expense_date") @db.Date
+  description       String?
+  notes             String?
+  sourceType        ExpenseSource @default(MANUAL) @map("source_type")
+  status            RecordStatus  @default(ACTIVE)
+  voidedAt          DateTime?     @map("voided_at") @db.Timestamptz(6)
+  voidedByMemberId  String?       @map("voided_by_member_id") @db.Uuid
+  voidReason        String?       @map("void_reason")
+  createdAt         DateTime      @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt         DateTime      @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  household     Household        @relation(fields: [householdId], references: [id], onDelete: Restrict)
+  category      ExpenseCategory  @relation(fields: [householdId, categoryId], references: [householdId, id], onDelete: Restrict)
+  paymentMethod PaymentMethod?   @relation(fields: [householdId, paymentMethodId], references: [householdId, id], onDelete: Restrict)
+  paidBy        HouseholdMember? @relation("ExpensePayer", fields: [householdId, paidByMemberId], references: [householdId, id], onDelete: Restrict)
+  createdBy     HouseholdMember  @relation("ExpenseCreator", fields: [householdId, createdByMemberId], references: [householdId, id], onDelete: Restrict)
+  voidedBy      HouseholdMember? @relation("ExpenseVoider", fields: [householdId, voidedByMemberId], references: [householdId, id], onDelete: Restrict)
+  recurringOccurrence RecurringOccurrence?
+  utilityPayment UtilityPayment?
+  shoppingList   ShoppingList?
+  maintenanceCompletion MaintenanceCompletion?
+
+  @@unique([householdId, id])
+  @@index([householdId, expenseDate])
+  @@map("expenses")
+}
+
+model RecurringExpense {
+  id                String                 @id @db.Uuid
+  householdId       String                 @map("household_id") @db.Uuid
+  name              String
+  categoryId        String                 @map("category_id") @db.Uuid
+  paymentMethodId   String?                @map("payment_method_id") @db.Uuid
+  paidByMemberId    String?                @map("paid_by_member_id") @db.Uuid
+  amount            Decimal                @db.Decimal(14, 2)
+  frequency         RecurrenceFrequency
+  intervalCount     Int                    @default(1) @map("interval_count") @db.SmallInt
+  dayOfMonth        Int?                   @map("day_of_month") @db.SmallInt
+  weekday           Int?                   @db.SmallInt
+  startDate         DateTime               @map("start_date") @db.Date
+  endDate           DateTime?              @map("end_date") @db.Date
+  autoConfirm       Boolean                @default(false) @map("auto_confirm")
+  status            RecurringExpenseStatus @default(ACTIVE)
+  createdByMemberId String                 @map("created_by_member_id") @db.Uuid
+  createdAt         DateTime               @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt         DateTime               @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  household     Household             @relation(fields: [householdId], references: [id], onDelete: Restrict)
+  category      ExpenseCategory       @relation(fields: [householdId, categoryId], references: [householdId, id], onDelete: Restrict)
+  paymentMethod PaymentMethod?        @relation(fields: [householdId, paymentMethodId], references: [householdId, id], onDelete: Restrict)
+  paidBy        HouseholdMember?      @relation("RecurringPayer", fields: [householdId, paidByMemberId], references: [householdId, id], onDelete: Restrict)
+  createdBy     HouseholdMember       @relation("RecurringCreator", fields: [householdId, createdByMemberId], references: [householdId, id], onDelete: Restrict)
+  occurrences   RecurringOccurrence[]
+
+  @@unique([householdId, id])
+  @@map("recurring_expenses")
+}
+
+model RecurringOccurrence {
+  id                   String                     @id @db.Uuid
+  householdId          String                     @map("household_id") @db.Uuid
+  recurringExpenseId   String                     @map("recurring_expense_id") @db.Uuid
+  scheduledDate        DateTime                   @map("scheduled_date") @db.Date
+  plannedAmount        Decimal                    @map("planned_amount") @db.Decimal(14, 2)
+  status               RecurringOccurrenceStatus  @default(PLANNED)
+  expenseId            String?                    @unique @map("expense_id") @db.Uuid
+  resolvedByMemberId   String?                    @map("resolved_by_member_id") @db.Uuid
+  resolvedAt           DateTime?                  @map("resolved_at") @db.Timestamptz(6)
+  createdAt            DateTime                   @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt            DateTime                   @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  household        Household              @relation(fields: [householdId], references: [id], onDelete: Restrict)
+  recurringExpense RecurringExpense       @relation(fields: [householdId, recurringExpenseId], references: [householdId, id], onDelete: Restrict)
+  expense          Expense?               @relation(fields: [expenseId], references: [id], onDelete: Restrict)
+  resolvedBy       HouseholdMember?       @relation("OccurrenceResolver", fields: [householdId, resolvedByMemberId], references: [householdId, id], onDelete: Restrict)
+
+  @@unique([recurringExpenseId, scheduledDate])
+  @@index([householdId, status, scheduledDate])
+  @@map("recurring_occurrences")
+}
+
+// --- M006: Budgets ---
+
+model Budget {
+  id                String   @id @db.Uuid
+  householdId       String   @map("household_id") @db.Uuid
+  month             DateTime @db.Date
+  totalAmount       Decimal  @map("total_amount") @db.Decimal(14, 2)
+  createdByMemberId String   @map("created_by_member_id") @db.Uuid
+  createdAt         DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt         DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  household    Household         @relation(fields: [householdId], references: [id], onDelete: Restrict)
+  createdBy    HouseholdMember   @relation("BudgetCreator", fields: [householdId, createdByMemberId], references: [householdId, id], onDelete: Restrict)
+  categories   BudgetCategory[]
+
+  @@unique([householdId, month])
+  @@unique([householdId, id])
+  @@map("budgets")
+}
+
+model BudgetCategory {
+  id              String  @id @db.Uuid
+  householdId     String  @map("household_id") @db.Uuid
+  budgetId        String  @map("budget_id") @db.Uuid
+  categoryId      String  @map("category_id") @db.Uuid
+  limitAmount     Decimal @map("limit_amount") @db.Decimal(14, 2)
+  rolloverEnabled Boolean @default(false) @map("rollover_enabled")
+  createdAt       DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt       DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  household Household       @relation(fields: [householdId], references: [id], onDelete: Restrict)
+  budget    Budget          @relation(fields: [householdId, budgetId], references: [householdId, id], onDelete: Restrict)
+  category  ExpenseCategory @relation(fields: [householdId, categoryId], references: [householdId, id], onDelete: Restrict)
+
+  @@unique([budgetId, categoryId])
+  @@map("budget_categories")
+}
+
+// --- M007: Utilities ---
+
+model UtilityProvider {
+  id           String      @id @db.Uuid
+  householdId  String?     @map("household_id") @db.Uuid
+  name         String
+  utilityType  UtilityType @map("utility_type")
+  isActive     Boolean     @default(true) @map("is_active")
+  createdAt    DateTime    @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt    DateTime    @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  household Household?       @relation(fields: [householdId], references: [id], onDelete: Restrict)
+  accounts  UtilityAccount[]
+
+  @@map("utility_providers")
+}
+
+model UtilityAccount {
+  id                 String      @id @db.Uuid
+  householdId        String      @map("household_id") @db.Uuid
+  utilityType        UtilityType @map("utility_type")
+  providerId         String?     @map("provider_id") @db.Uuid
+  customProviderName String?     @map("custom_provider_name")
+  nickname           String
+  accountNumber      String?     @map("account_number")
+  meterNumber        String?     @map("meter_number")
+  unit               String?
+  expenseCategoryId  String      @map("expense_category_id") @db.Uuid
+  isActive           Boolean     @default(true) @map("is_active")
+  archivedAt         DateTime?   @map("archived_at") @db.Timestamptz(6)
+  notes              String?
+  createdAt          DateTime    @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt          DateTime    @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  household       Household       @relation(fields: [householdId], references: [id], onDelete: Restrict)
+  provider        UtilityProvider? @relation(fields: [providerId], references: [id], onDelete: Restrict)
+  expenseCategory ExpenseCategory @relation(fields: [householdId, expenseCategoryId], references: [householdId, id], onDelete: Restrict)
+  bills           UtilityBill[]
+  readings        MeterReading[]
+
+  @@unique([householdId, id])
+  @@map("utility_accounts")
+}
+
+model UtilityBill {
+  id                  String     @id @db.Uuid
+  householdId         String     @map("household_id") @db.Uuid
+  utilityAccountId    String     @map("utility_account_id") @db.Uuid
+  billingPeriodStart  DateTime   @map("billing_period_start") @db.Date
+  billingPeriodEnd    DateTime   @map("billing_period_end") @db.Date
+  issueDate           DateTime?  @map("issue_date") @db.Date
+  dueDate             DateTime   @map("due_date") @db.Date
+  amountDue           Decimal    @map("amount_due") @db.Decimal(14, 2)
+  amountDueLate       Decimal?   @map("amount_due_late") @db.Decimal(14, 2)
+  unitsConsumed       Decimal?   @map("units_consumed") @db.Decimal(14, 3)
+  billReference       String?    @map("bill_reference")
+  lineItems           Json       @default("[]") @map("line_items")
+  paidAmount          Decimal    @default(0) @map("paid_amount") @db.Decimal(14, 2)
+  status              BillStatus @default(OPEN)
+  isUnusuallyHigh     Boolean    @default(false) @map("is_unusually_high")
+  enteredByMemberId   String     @map("entered_by_member_id") @db.Uuid
+  voidedAt            DateTime?  @map("voided_at") @db.Timestamptz(6)
+  voidedByMemberId    String?    @map("voided_by_member_id") @db.Uuid
+  voidReason          String?    @map("void_reason")
+  createdAt           DateTime   @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt           DateTime   @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  household  Household        @relation(fields: [householdId], references: [id], onDelete: Restrict)
+  account    UtilityAccount   @relation(fields: [householdId, utilityAccountId], references: [householdId, id], onDelete: Restrict)
+  enteredBy  HouseholdMember  @relation("BillEnterer", fields: [householdId, enteredByMemberId], references: [householdId, id], onDelete: Restrict)
+  voidedBy   HouseholdMember? @relation("BillVoider", fields: [householdId, voidedByMemberId], references: [householdId, id], onDelete: Restrict)
+  payments   UtilityPayment[]
+  readings   MeterReading[]
+
+  @@unique([householdId, id])
+  @@map("utility_bills")
+}
+
+model UtilityPayment {
+  id                String       @id @db.Uuid
+  householdId       String       @map("household_id") @db.Uuid
+  utilityBillId     String       @map("utility_bill_id") @db.Uuid
+  expenseId         String       @unique @map("expense_id") @db.Uuid
+  amount            Decimal      @db.Decimal(14, 2)
+  paymentDate       DateTime     @map("payment_date") @db.Date
+  paymentMethodId   String?      @map("payment_method_id") @db.Uuid
+  paidByMemberId    String?      @map("paid_by_member_id") @db.Uuid
+  reference         String?
+  status            RecordStatus @default(ACTIVE)
+  voidedAt          DateTime?    @map("voided_at") @db.Timestamptz(6)
+  voidedByMemberId  String?      @map("voided_by_member_id") @db.Uuid
+  voidReason        String?      @map("void_reason")
+  createdByMemberId String       @map("created_by_member_id") @db.Uuid
+  createdAt         DateTime     @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt         DateTime     @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  household     Household        @relation(fields: [householdId], references: [id], onDelete: Restrict)
+  bill          UtilityBill      @relation(fields: [householdId, utilityBillId], references: [householdId, id], onDelete: Restrict)
+  expense       Expense          @relation(fields: [expenseId], references: [id], onDelete: Restrict)
+  paymentMethod PaymentMethod?   @relation(fields: [householdId, paymentMethodId], references: [householdId, id], onDelete: Restrict)
+  paidBy        HouseholdMember? @relation("PaymentPayer", fields: [householdId, paidByMemberId], references: [householdId, id], onDelete: Restrict)
+  createdBy     HouseholdMember  @relation("PaymentCreator", fields: [householdId, createdByMemberId], references: [householdId, id], onDelete: Restrict)
+  voidedBy      HouseholdMember? @relation("PaymentVoider", fields: [householdId, voidedByMemberId], references: [householdId, id], onDelete: Restrict)
+
+  @@unique([householdId, id])
+  @@index([utilityBillId])
+  @@index([householdId, paymentDate])
+  @@map("utility_payments")
+}
+
+model MeterReading {
+  id                  String   @id @db.Uuid
+  householdId         String   @map("household_id") @db.Uuid
+  utilityAccountId    String   @map("utility_account_id") @db.Uuid
+  readingDate         DateTime @map("reading_date") @db.Date
+  readingValue        Decimal  @map("reading_value") @db.Decimal(14, 3)
+  isReset             Boolean  @default(false) @map("is_reset")
+  utilityBillId       String?  @map("utility_bill_id") @db.Uuid
+  notes               String?
+  recordedByMemberId  String   @map("recorded_by_member_id") @db.Uuid
+  createdAt           DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt           DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  household  Household       @relation(fields: [householdId], references: [id], onDelete: Restrict)
+  account    UtilityAccount  @relation(fields: [householdId, utilityAccountId], references: [householdId, id], onDelete: Restrict)
+  bill       UtilityBill?    @relation(fields: [householdId, utilityBillId], references: [householdId, id], onDelete: Restrict)
+  recordedBy HouseholdMember @relation("ReadingRecorder", fields: [householdId, recordedByMemberId], references: [householdId, id], onDelete: Restrict)
+
+  @@unique([utilityAccountId, readingDate])
+  @@unique([householdId, id])
+  @@map("meter_readings")
+}
+
+// --- M008: Reminders + notifications ---
+
+model Reminder {
+  id                String           @id @db.Uuid
+  householdId       String           @map("household_id") @db.Uuid
+  type              ReminderType
+  title             String
+  body              String?
+  entityType        String?          @map("entity_type")
+  entityId          String?          @map("entity_id") @db.Uuid
+  audience          ReminderAudience @default(HOUSEHOLD)
+  targetMemberId    String?          @map("target_member_id") @db.Uuid
+  fireAt            DateTime         @map("fire_at") @db.Timestamptz(6)
+  recurrenceUnit    RecurrenceUnit?  @map("recurrence_unit")
+  recurrenceEvery   Int?             @map("recurrence_every") @db.SmallInt
+  leadDays          Int              @default(0) @map("lead_days") @db.SmallInt
+  nextFireAt        DateTime?        @map("next_fire_at") @db.Timestamptz(6)
+  status            ReminderStatus   @default(ACTIVE)
+  createdByMemberId String           @map("created_by_member_id") @db.Uuid
+  createdAt         DateTime         @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt         DateTime         @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  household   Household            @relation(fields: [householdId], references: [id], onDelete: Restrict)
+  createdBy   HouseholdMember      @relation("ReminderCreator", fields: [householdId, createdByMemberId], references: [householdId, id], onDelete: Restrict)
+  targetMember HouseholdMember?    @relation("ReminderTarget", fields: [householdId, targetMemberId], references: [householdId, id], onDelete: Restrict)
+  occurrences ReminderOccurrence[]
+
+  @@unique([householdId, id])
+  @@map("reminders")
+}
+
+model ReminderOccurrence {
+  id            String                    @id @db.Uuid
+  householdId   String                    @map("household_id") @db.Uuid
+  reminderId    String                    @map("reminder_id") @db.Uuid
+  scheduledFor  DateTime                  @map("scheduled_for") @db.Timestamptz(6)
+  status        ReminderOccurrenceStatus  @default(PENDING)
+  attempts      Int                       @default(0) @db.SmallInt
+  lockedAt      DateTime?                 @map("locked_at") @db.Timestamptz(6)
+  nextAttemptAt DateTime                  @default(now()) @map("next_attempt_at") @db.Timestamptz(6)
+  lastError     String?                   @map("last_error")
+  createdAt     DateTime                  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt     DateTime                  @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  household     Household      @relation(fields: [householdId], references: [id], onDelete: Restrict)
+  reminder      Reminder       @relation(fields: [householdId, reminderId], references: [householdId, id], onDelete: Restrict)
+  notifications Notification[]
+
+  @@unique([reminderId, scheduledFor])
+  @@index([status, nextAttemptAt])
+  @@map("reminder_occurrences")
+}
+
+model Notification {
+  id                    String    @id @db.Uuid
+  userId                String    @map("user_id") @db.Uuid
+  householdId           String?   @map("household_id") @db.Uuid
+  type                  String
+  title                 String
+  body                  String?
+  entityType            String?   @map("entity_type")
+  entityId              String?   @map("entity_id") @db.Uuid
+  dedupeKey             String?   @map("dedupe_key")
+  data                  Json?
+  reminderOccurrenceId  String?   @map("reminder_occurrence_id") @db.Uuid
+  readAt                DateTime? @map("read_at") @db.Timestamptz(6)
+  createdAt             DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  user                User                 @relation(fields: [userId], references: [id], onDelete: Restrict)
+  household           Household?           @relation(fields: [householdId], references: [id], onDelete: Restrict)
+  reminderOccurrence  ReminderOccurrence?  @relation(fields: [reminderOccurrenceId], references: [id], onDelete: Restrict)
+  deliveries          NotificationDelivery[]
+
+  @@unique([userId, reminderOccurrenceId])
+  @@unique([userId, dedupeKey])
+  @@index([userId, readAt, createdAt(sort: Desc)])
+  @@map("notifications")
+}
+
+model NotificationDelivery {
+  id            String              @id @db.Uuid
+  notificationId String             @map("notification_id") @db.Uuid
+  channel       NotificationChannel
+  status        DeliveryStatus      @default(PENDING)
+  attempts      Int                 @default(0) @db.SmallInt
+  nextAttemptAt DateTime?           @map("next_attempt_at") @db.Timestamptz(6)
+  lastError     String?             @map("last_error")
+  lockedAt      DateTime?           @map("locked_at") @db.Timestamptz(6)
+  sentAt        DateTime?           @map("sent_at") @db.Timestamptz(6)
+  createdAt     DateTime            @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt     DateTime            @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  notification Notification @relation(fields: [notificationId], references: [id], onDelete: Restrict)
+
+  @@unique([notificationId, channel])
+  @@map("notification_deliveries")
+}
+
+model PushSubscription {
+  id            String    @id @db.Uuid
+  userId        String    @map("user_id") @db.Uuid
+  endpoint      String    @unique
+  p256dh        String
+  auth          String
+  userAgent     String?   @map("user_agent")
+  lastSuccessAt DateTime? @map("last_success_at") @db.Timestamptz(6)
+  revokedAt     DateTime? @map("revoked_at") @db.Timestamptz(6)
+  createdAt     DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt     DateTime  @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Restrict)
+
+  @@index([userId])
+  @@map("push_subscriptions")
+}
+
+model NotificationPreference {
+  id            String   @id @db.Uuid
+  userId        String   @map("user_id") @db.Uuid
+  householdId   String   @map("household_id") @db.Uuid
+  pushEnabled   Boolean  @default(true) @map("push_enabled")
+  emailEnabled  Boolean  @default(false) @map("email_enabled")
+  billLeadDays  Int      @default(3) @map("bill_lead_days") @db.SmallInt
+  quietStart    DateTime? @map("quiet_start") @db.Time(0)
+  quietEnd      DateTime? @map("quiet_end") @db.Time(0)
+  createdAt     DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt     DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  user      User      @relation(fields: [userId], references: [id], onDelete: Restrict)
+  household Household @relation(fields: [householdId], references: [id], onDelete: Restrict)
+
+  @@unique([userId, householdId])
+  @@map("notification_preferences")
+}
+
+// --- M009: Groceries ---
+
+model ShoppingList {
+  id                String             @id @db.Uuid
+  householdId       String             @map("household_id") @db.Uuid
+  name              String
+  status            ShoppingListStatus @default(OPEN)
+  plannedFor        DateTime?          @map("planned_for") @db.Date
+  completedAt       DateTime?          @map("completed_at") @db.Timestamptz(6)
+  expenseId         String?            @unique @map("expense_id") @db.Uuid
+  createdByMemberId String             @map("created_by_member_id") @db.Uuid
+  createdAt         DateTime           @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt         DateTime           @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  household Household        @relation(fields: [householdId], references: [id], onDelete: Restrict)
+  expense   Expense?         @relation(fields: [expenseId], references: [id], onDelete: Restrict)
+  createdBy HouseholdMember  @relation("ShoppingListCreator", fields: [householdId, createdByMemberId], references: [householdId, id], onDelete: Restrict)
+  items     ShoppingListItem[]
+
+  @@index([householdId, status])
+  @@map("shopping_lists")
+}
+
+model ShoppingListItem {
+  id             String    @id @db.Uuid
+  householdId    String    @map("household_id") @db.Uuid
+  shoppingListId String    @map("shopping_list_id") @db.Uuid
+  name           String
+  normalizedName String    @map("normalized_name")
+  quantity       Decimal   @default(1) @db.Decimal(10, 3)
+  unit           String?
+  estimatedPrice Decimal?  @map("estimated_price") @db.Decimal(14, 2)
+  actualPrice    Decimal?  @map("actual_price") @db.Decimal(14, 2)
+  isPurchased    Boolean   @default(false) @map("is_purchased")
+  purchasedAt    DateTime? @map("purchased_at") @db.Timestamptz(6)
+  sortOrder      Int       @default(0) @map("sort_order")
+  createdAt      DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt      DateTime  @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  household    Household    @relation(fields: [householdId], references: [id], onDelete: Restrict)
+  shoppingList ShoppingList @relation(fields: [shoppingListId], references: [id], onDelete: Cascade)
+
+  @@index([shoppingListId, sortOrder])
+  @@index([householdId, normalizedName])
+  @@map("shopping_list_items")
+}
+
+// --- M010: Maintenance ---
+
+model MaintenanceTask {
+  id                   String                @id @db.Uuid
+  householdId          String                @map("household_id") @db.Uuid
+  title                String
+  category             String
+  description          String?
+  dueDate              DateTime              @map("due_date") @db.Date
+  estimatedCost        Decimal?              @map("estimated_cost") @db.Decimal(14, 2)
+  status               MaintenanceTaskStatus @default(PENDING)
+  recurrenceUnit       RecurrenceUnit?       @map("recurrence_unit")
+  recurrenceEvery      Int?                  @map("recurrence_every") @db.SmallInt
+  recurrenceBasis      RecurrenceBasis?      @map("recurrence_basis")
+  recurrenceAnchorDay  Int?                  @map("recurrence_anchor_day") @db.SmallInt
+  createdByMemberId    String                @map("created_by_member_id") @db.Uuid
+  createdAt            DateTime              @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt            DateTime              @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  household   Household               @relation(fields: [householdId], references: [id], onDelete: Restrict)
+  createdBy   HouseholdMember         @relation("MaintenanceTaskCreator", fields: [householdId, createdByMemberId], references: [householdId, id], onDelete: Restrict)
+  completions MaintenanceCompletion[]
+
+  @@index([householdId, status, dueDate])
+  @@map("maintenance_tasks")
+}
+
+model MaintenanceCompletion {
+  id                    String       @id @db.Uuid
+  householdId           String       @map("household_id") @db.Uuid
+  maintenanceTaskId     String       @map("maintenance_task_id") @db.Uuid
+  completedOn           DateTime     @map("completed_on") @db.Date
+  actualCost            Decimal?     @map("actual_cost") @db.Decimal(14, 2)
+  expenseId             String?      @unique @map("expense_id") @db.Uuid
+  notes                 String?
+  previousDueDate       DateTime     @map("previous_due_date") @db.Date
+  status                RecordStatus @default(ACTIVE)
+  voidedAt              DateTime?    @map("voided_at") @db.Timestamptz(6)
+  voidedByMemberId      String?      @map("voided_by_member_id") @db.Uuid
+  voidReason            String?      @map("void_reason")
+  completedByMemberId   String       @map("completed_by_member_id") @db.Uuid
+  createdAt             DateTime     @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt             DateTime     @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  household   Household       @relation(fields: [householdId], references: [id], onDelete: Restrict)
+  task        MaintenanceTask @relation(fields: [maintenanceTaskId], references: [id], onDelete: Restrict)
+  expense     Expense?        @relation(fields: [expenseId], references: [id], onDelete: Restrict)
+  completedBy HouseholdMember @relation("MaintenanceCompletionCompleter", fields: [householdId, completedByMemberId], references: [householdId, id], onDelete: Restrict)
+  voidedBy    HouseholdMember? @relation("MaintenanceCompletionVoider", fields: [householdId, voidedByMemberId], references: [householdId, id], onDelete: Restrict)
+
+  @@index([maintenanceTaskId, completedOn])
+  @@map("maintenance_completions")
+}
