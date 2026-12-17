@@ -9,7 +9,11 @@ import { Input } from '@/components/ui/input';
 import { PageHeader } from '@/components/layout/page-header';
 import { ChoiceChips } from '@/components/forms/choice-chips';
 import { DateField } from '@/components/forms/date-field';
+import { Field } from '@/components/forms/field';
 import { MoneyInput } from '@/components/forms/money-input';
+import { SelectField } from '@/components/forms/select-field';
+import { Label } from '@/components/ui/label';
+import { Textarea } from '@/components/ui/textarea';
 import { routes } from '@/config/routes';
 import { useIdempotencyKey } from '@/hooks/use-idempotency-key';
 import { ApiError, errorText } from '@/lib/api/errors';
@@ -179,47 +183,38 @@ export function AddExpenseScreen({ householdId }: { householdId: string }) {
                 onChange={(e) => setDescription(e.target.value)}
               />
             </label>
-            <label className="block space-y-2 text-sm">
-              <span>Payment method</span>
-              <select
-                className="h-11 w-full rounded-md border border-border bg-background px-2"
+            <Field label="Payment method">
+              <SelectField
+                className="w-full"
                 value={paymentMethodId}
-                onChange={(e) => setPaymentMethodId(e.target.value)}
-              >
-                <option value="">Not specified</option>
-                {activeMethods.map((m) => (
-                  <option key={m.id} value={m.id}>
-                    {m.name}
-                  </option>
-                ))}
-              </select>
-            </label>
-            <label className="block space-y-2 text-sm">
-              <span>Paid by</span>
-              <select
-                className="h-11 w-full rounded-md border border-border bg-background px-2"
+                onValueChange={setPaymentMethodId}
+                emptyLabel="Not specified"
+                items={activeMethods.map((m) => ({ value: m.id, label: m.name }))}
+              />
+            </Field>
+            <Field label="Paid by">
+              <SelectField
+                className="w-full"
                 value={paidByMemberId}
-                onChange={(e) => setPaidByMemberId(e.target.value)}
-              >
-                <option value="">Me</option>
-                {members.data?.data
+                onValueChange={setPaidByMemberId}
+                emptyLabel="Me"
+                items={(members.data?.data ?? [])
                   .filter((m) => m.status === 'ACTIVE')
-                  .map((m) => (
-                    <option key={m.id} value={m.id}>
-                      {m.displayName ?? m.fullName ?? 'Member'}
-                    </option>
-                  ))}
-              </select>
-            </label>
-            <label className="block space-y-2 text-sm">
-              <span>Notes</span>
-              <textarea
-                className="min-h-24 w-full rounded-md border border-border bg-background px-3 py-2 text-sm"
+                  .map((m) => ({
+                    value: m.id,
+                    label: m.displayName ?? m.fullName ?? 'Member',
+                  }))}
+              />
+            </Field>
+            <div className="space-y-2">
+              <Label htmlFor="expense-notes">Notes</Label>
+              <Textarea
+                id="expense-notes"
                 value={notes}
                 maxLength={2000}
                 onChange={(e) => setNotes(e.target.value)}
               />
-            </label>
+            </div>
           </div>
         </details>
 

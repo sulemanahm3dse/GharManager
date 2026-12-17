@@ -1,15 +1,15 @@
 import type { Metadata } from 'next';
-import { Fraunces, Source_Sans_3 } from 'next/font/google';
+import { Inter, Plus_Jakarta_Sans } from 'next/font/google';
 import { AppProviders } from '@/providers/app-providers';
 import { APP_NAME } from '@/config/constants';
 import './globals.css';
 
-const sans = Source_Sans_3({
+const sans = Inter({
   subsets: ['latin'],
   variable: '--font-sans',
 });
 
-const display = Fraunces({
+const display = Plus_Jakarta_Sans({
   subsets: ['latin'],
   variable: '--font-display',
 });

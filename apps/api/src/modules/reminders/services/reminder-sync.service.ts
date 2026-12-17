@@ -31,11 +31,21 @@ export class ReminderSyncService {
     if (!ownerOrAdmin) return;
 
     const leadDays = await this.prefs.leadDaysForHousehold(householdId);
-    await this.syncBills(householdId, today, leadDays, ownerOrAdmin.id);
-    await this.syncRecurring(householdId, today, ownerOrAdmin.id);
-    await this.syncMaintenance(householdId, today, ownerOrAdmin.id);
-    await this.syncGrocery(householdId, today, ownerOrAdmin.id);
+    const billIds = await this.syncBills(householdId, today, leadDays, ownerOrAdmin.id);
+    const recurringIds = await this.syncRecurring(householdId, today, ownerOrAdmin.id);
+    const maintenanceIds = await this.syncMaintenance(
+      householdId,
+      today,
+      ownerOrAdmin.id,
+    );
+    const groceryIds = await this.syncGrocery(householdId, today, ownerOrAdmin.id);
     await this.syncCustomRecurring(householdId, today);
+    await this.completeOrphans(householdId, {
+      bills: billIds,
+      recurring: recurringIds,
+      maintenance: maintenanceIds,
+      grocery: groceryIds,
+    });
   }
 
   async syncAllActive(today: string): Promise<void> {
@@ -56,6 +66,15 @@ export class ReminderSyncService {
       select: { householdId: true },
       distinct: ['householdId'],
     });
+    const system = await this.prisma.reminder.findMany({
+      where: {
+        status: 'ACTIVE',
+        type: { not: 'CUSTOM' },
+        household: { deletedAt: null },
+      },
+      select: { householdId: true },
+      distinct: ['householdId'],
+    });
     const ids = [
       ...new Set([
         ...open.map((r) => r.householdId),
@@ -63,6 +82,7 @@ export class ReminderSyncService {
         ...maint.map((r) => r.householdId),
         ...grocery.map((r) => r.householdId),
         ...custom.map((r) => r.householdId),
+        ...system.map((r) => r.householdId),
       ]),
     ];
     for (const id of ids) {
@@ -79,8 +99,9 @@ export class ReminderSyncService {
     today: string,
     leadDays: number,
     createdByMemberId: string,
-  ) {
+  ): Promise<Set<string>> {
     const bills = await this.bills.listOpenBills(householdId);
+    const ids = new Set<string>();
     for (const bill of bills) {
       const due = fromDbDate(bill.dueDate);
       const fireDate = addDaysToDateOnly(due, -leadDays);
@@ -125,16 +146,19 @@ export class ReminderSyncService {
         reminderId: reminder.id,
         scheduledFor: fireAt,
       });
+      ids.add(bill.id);
     }
+    return ids;
   }
 
   private async syncRecurring(
     householdId: string,
     today: string,
     createdByMemberId: string,
-  ) {
+  ): Promise<Set<string>> {
     const until = addDaysToDateOnly(today, 14);
     const planned = await this.recurring.listPlannedUntil(householdId, until, 100);
+    const ids = new Set<string>();
     for (const occ of planned) {
       const scheduled = fromDbDate(occ.scheduledDate);
       const fireAt = fireAtKarachi(scheduled < today ? today : scheduled);
@@ -171,7 +195,9 @@ export class ReminderSyncService {
         reminderId: reminder.id,
         scheduledFor: fireAt,
       });
+      ids.add(occ.id);
     }
+    return ids;
   }
 
   /** A39: 7 days before + on due date for PENDING maintenance tasks. */
@@ -179,10 +205,11 @@ export class ReminderSyncService {
     householdId: string,
     today: string,
     createdByMemberId: string,
-  ) {
+  ): Promise<Set<string>> {
     const tasks = await this.prisma.maintenanceTask.findMany({
       where: { householdId, status: 'PENDING' },
     });
+    const ids = new Set<string>();
     for (const task of tasks) {
       const due = fromDbDate(task.dueDate);
       for (const lead of [7, 0]) {
@@ -234,7 +261,9 @@ export class ReminderSyncService {
           scheduledFor: fireAt,
         });
       }
+      ids.add(task.id);
     }
+    return ids;
   }
 
   /** A39: morning-of for OPEN shopping lists with plannedFor. */
@@ -242,10 +271,11 @@ export class ReminderSyncService {
     householdId: string,
     today: string,
     createdByMemberId: string,
-  ) {
+  ): Promise<Set<string>> {
     const lists = await this.prisma.shoppingList.findMany({
       where: { householdId, status: 'OPEN', plannedFor: { not: null } },
     });
+    const ids = new Set<string>();
     for (const list of lists) {
       if (!list.plannedFor) continue;
       const planned = fromDbDate(list.plannedFor);
@@ -284,7 +314,47 @@ export class ReminderSyncService {
         reminderId: reminder.id,
         scheduledFor: fireAt,
       });
+      ids.add(list.id);
     }
+    return ids;
+  }
+
+  private async completeOrphans(
+    householdId: string,
+    actionable: {
+      bills: Set<string>;
+      recurring: Set<string>;
+      maintenance: Set<string>;
+      grocery: Set<string>;
+    },
+  ) {
+    const active = await this.reminders.listActiveSystem(householdId);
+    for (const r of active) {
+      const keep = this.isStillExpected(r.type, r.entityId, actionable);
+      if (keep) continue;
+      await this.occurrences.cancelPendingForReminder(r.id);
+      await this.reminders.complete(r.id);
+    }
+  }
+
+  private isStillExpected(
+    type: string,
+    entityId: string | null,
+    actionable: {
+      bills: Set<string>;
+      recurring: Set<string>;
+      maintenance: Set<string>;
+      grocery: Set<string>;
+    },
+  ): boolean {
+    if (!entityId) return false;
+    if (type === 'UTILITY_BILL_DUE') return actionable.bills.has(entityId);
+    if (type === 'RECURRING_EXPENSE' || type === 'RENT' || type === 'STAFF_SALARY') {
+      return actionable.recurring.has(entityId);
+    }
+    if (type === 'MAINTENANCE') return actionable.maintenance.has(entityId);
+    if (type === 'GROCERY') return actionable.grocery.has(entityId);
+    return true;
   }
 
   /** Extend recurring custom reminders within the 35-day horizon. */

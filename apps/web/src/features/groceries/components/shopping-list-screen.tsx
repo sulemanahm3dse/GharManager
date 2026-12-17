@@ -11,6 +11,8 @@ import {
 } from '@gharmanager/shared';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
+import { Checkbox } from '@/components/ui/checkbox';
+import { Label } from '@/components/ui/label';
 import { PageHeader } from '@/components/layout/page-header';
 import { ErrorState } from '@/components/feedback/error-state';
 import { ChoiceChips } from '@/components/forms/choice-chips';
@@ -323,12 +325,11 @@ export function ShoppingListScreen({ householdId, listId }: Props) {
             >
               <div className="min-w-0 flex-1">
                 <label className="flex items-start gap-3">
-                  <input
-                    type="checkbox"
-                    className="mt-1 size-4"
+                  <Checkbox
+                    className="mt-1"
                     checked={item.isPurchased}
                     disabled={!isOpen || updateItem.isPending}
-                    onChange={(e) => void setPurchased(item, e.target.checked)}
+                    onCheckedChange={(v) => void setPurchased(item, v === true)}
                   />
                   <span>
                     <span className={item.isPurchased ? 'line-through opacity-70' : ''}>
@@ -450,14 +451,16 @@ export function ShoppingListScreen({ householdId, listId }: Props) {
                   />
                 </div>
               ) : null}
-              <label className="flex items-center gap-2 text-sm">
-                <input
-                  type="checkbox"
+              <div className="flex items-center gap-2 text-sm">
+                <Checkbox
+                  id="carry-over"
                   checked={carryOver}
-                  onChange={(e) => setCarryOver(e.target.checked)}
+                  onCheckedChange={(v) => setCarryOver(v === true)}
                 />
-                Carry over unpurchased items to a new list
-              </label>
+                <Label htmlFor="carry-over" className="font-normal">
+                  Carry over unpurchased items to a new list
+                </Label>
+              </div>
               {confirmDuplicate ? (
                 <p className="text-sm text-warning">
                   A similar grocery expense may already exist. Confirm to save anyway.

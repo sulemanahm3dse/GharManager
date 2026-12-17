@@ -17,6 +17,10 @@ import { PageHeader } from '@/components/layout/page-header';
 import { EmptyState } from '@/components/feedback/empty-state';
 import { ErrorState } from '@/components/feedback/error-state';
 import { DateField } from '@/components/forms/date-field';
+import { DateTimeField } from '@/components/forms/datetime-field';
+import { SelectField } from '@/components/forms/select-field';
+import { Checkbox } from '@/components/ui/checkbox';
+import { Label } from '@/components/ui/label';
 import { routes } from '@/config/routes';
 import { errorText } from '@/lib/api/errors';
 import { formatDateDisplay } from '@/lib/format/date';
@@ -213,21 +217,16 @@ export function CalendarScreen({ householdId }: Props) {
           />
           <div>
             <label className="mb-1 block text-sm text-muted-foreground">When (Karachi time)</label>
-            <Input
-              type="datetime-local"
-              value={fireLocal}
-              onChange={(e) => setFireLocal(e.target.value)}
-              required
-            />
+            <DateTimeField value={fireLocal} onChange={setFireLocal} />
           </div>
-          <label className="flex items-center gap-2 text-sm">
-            <input
-              type="checkbox"
+          <div className="flex items-center gap-2 text-sm">
+            <Checkbox
+              id="cal-recurring"
               checked={recurring}
-              onChange={(e) => setRecurring(e.target.checked)}
+              onCheckedChange={(v) => setRecurring(v === true)}
             />
-            Recurring
-          </label>
+            <Label htmlFor="cal-recurring">Recurring</Label>
+          </div>
           {recurring ? (
             <div className="flex flex-wrap gap-2">
               <Input
@@ -236,16 +235,16 @@ export function CalendarScreen({ householdId }: Props) {
                 className="w-20"
                 inputMode="numeric"
               />
-              <select
-                className="min-h-11 rounded-md border border-border bg-background px-3 text-sm"
+              <SelectField
                 value={unit}
-                onChange={(e) => setUnit(e.target.value as typeof unit)}
-              >
-                <option value="DAY">Day(s)</option>
-                <option value="WEEK">Week(s)</option>
-                <option value="MONTH">Month(s)</option>
-                <option value="YEAR">Year(s)</option>
-              </select>
+                onValueChange={(v) => setUnit(v as typeof unit)}
+                items={[
+                  { value: 'DAY', label: 'Day(s)' },
+                  { value: 'WEEK', label: 'Week(s)' },
+                  { value: 'MONTH', label: 'Month(s)' },
+                  { value: 'YEAR', label: 'Year(s)' },
+                ]}
+              />
             </div>
           ) : null}
           {error ? <p className="text-sm text-danger">{error}</p> : null}

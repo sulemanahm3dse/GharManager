@@ -3,8 +3,11 @@
 import Link from 'next/link';
 import { can, compareMoney } from '@gharmanager/shared';
 import { Button } from '@/components/ui/button';
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
+import { Skeleton } from '@/components/ui/skeleton';
 import { EmptyState } from '@/components/feedback/empty-state';
 import { ErrorState } from '@/components/feedback/error-state';
+import { StatusBadge } from '@/components/feedback/status-badge';
 import { UtilizationBar, budgetStatusText } from '@/components/feedback/utilization-bar';
 import { PageHeader } from '@/components/layout/page-header';
 import { routes } from '@/config/routes';
@@ -55,33 +58,45 @@ function ThisMonth({
   );
 
   return (
-    <section className="space-y-4">
+    <section className="grid gap-4 md:grid-cols-2">
       {spent?.status === 'ok' ? (
-        <div className="space-y-1">
-          <p className="text-sm text-muted-foreground">Spent in {formatMonthDisplay(spent.data.month)}</p>
-          <p className="font-display text-4xl">{formatMoneyDisplay(spent.data.total)}</p>
-          <p className="text-sm text-muted-foreground">
-            {spent.data.count} {spent.data.count === 1 ? 'expense' : 'expenses'}
-            {mom?.status === 'ok' && mom.data.changePct !== null
-              ? ` · ${mom.data.changePct > 0 ? '+' : ''}${mom.data.changePct}% vs same point last month`
-              : ''}
-          </p>
-        </div>
+        <Card>
+          <CardHeader>
+            <CardDescription>Spent in {formatMonthDisplay(spent.data.month)}</CardDescription>
+            <CardTitle className="font-display text-4xl">{formatMoneyDisplay(spent.data.total)}</CardTitle>
+          </CardHeader>
+          <CardContent>
+            <p className="text-sm text-muted-foreground">
+              {spent.data.count} {spent.data.count === 1 ? 'expense' : 'expenses'}
+              {mom?.status === 'ok' && mom.data.changePct !== null
+                ? ` · ${mom.data.changePct > 0 ? '+' : ''}${mom.data.changePct}% vs same point last month`
+                : ''}
+            </p>
+          </CardContent>
+        </Card>
       ) : (
-        <WidgetError />
+        <Card>
+          <CardContent className="pt-5">
+            <WidgetError />
+          </CardContent>
+        </Card>
       )}
 
       {budget?.status === 'ok' ? (
         budget.data.exists ? (
-          <div className="max-w-xl space-y-2">
+          <Card>
+            <CardHeader className="flex flex-row items-center justify-between space-y-0">
+              <CardTitle className="text-base">Budget</CardTitle>
+              <StatusBadge status={budget.data.status} />
+            </CardHeader>
+            <CardContent className="space-y-2">
             <div className="flex flex-wrap justify-between gap-2 text-sm">
               <span>
                 {formatMoneyDisplay(budget.data.spentTotal)} of {formatMoneyDisplay(budget.data.totalAmount)}{' '}
                 budget
               </span>
               <span className="text-muted-foreground">
-                {budget.data.utilizationPct !== null ? `${budget.data.utilizationPct}% · ` : ''}
-                {budgetStatusText(budget.data.status)}
+                {budget.data.utilizationPct !== null ? `${budget.data.utilizationPct}%` : budgetStatusText(budget.data.status)}
               </span>
             </div>
             <UtilizationBar
@@ -99,62 +114,75 @@ function ThisMonth({
               </Link>
             </p>
             {categoryAlerts.length ? (
-              <ul className="space-y-1 text-sm">
+              <ul className="space-y-2 text-sm">
                 {categoryAlerts.map((a) => (
-                  <li
-                    key={a.categoryId ?? 'total'}
-                    className={a.status === 'EXCEEDED' ? 'text-danger' : 'text-warning'}
-                  >
-                    {a.name}:{' '}
-                    {a.spent && a.limit
-                      ? `${formatMoneyDisplay(a.spent)} of ${formatMoneyDisplay(a.limit)}`
-                      : null}{' '}
-                    (
-                    {typeof a.status === 'string' &&
-                    (a.status === 'OK' || a.status === 'WARNING' || a.status === 'EXCEEDED')
-                      ? budgetStatusText(a.status).toLowerCase()
-                      : a.status}
-                    )
+                  <li key={a.categoryId ?? 'total'} className="flex flex-wrap items-center gap-2">
+                    <span>{a.name}</span>
+                    {typeof a.status === 'string' ? <StatusBadge status={a.status} /> : null}
+                    <span className="text-muted-foreground">
+                      {a.spent && a.limit
+                        ? `${formatMoneyDisplay(a.spent)} of ${formatMoneyDisplay(a.limit)}`
+                        : null}
+                    </span>
                   </li>
                 ))}
               </ul>
             ) : null}
-          </div>
+            </CardContent>
+          </Card>
         ) : (
-          <p className="text-sm text-muted-foreground">
-            No budget for this month.{' '}
+          <Card>
+            <CardHeader>
+              <CardTitle className="text-base">Budget</CardTitle>
+              <CardDescription>No budget for this month.</CardDescription>
+            </CardHeader>
             {canManageBudget ? (
-              <Link href={routes.budget(householdId)} className="underline">
-                Set one
-              </Link>
+              <CardContent>
+                <Button asChild variant="outline" size="sm">
+                  <Link href={routes.budget(householdId)}>Set one</Link>
+                </Button>
+              </CardContent>
             ) : null}
-          </p>
+          </Card>
         )
       ) : budget ? (
-        <WidgetError />
+        <Card>
+          <CardContent className="pt-5">
+            <WidgetError />
+          </CardContent>
+        </Card>
       ) : null}
 
       {billAlerts.length ? (
-        <ul className="space-y-1 text-sm">
-          {billAlerts.map((a) => (
-            <li
-              key={`${a.type}-${a.billId ?? a.name}`}
-              className={a.type === 'OVERDUE_BILL' ? 'text-danger' : 'text-warning'}
-            >
-              {a.type === 'OVERDUE_BILL' ? 'Overdue' : 'High bill'}: {a.name}
-              {a.outstanding ? ` · ${formatMoneyDisplay(a.outstanding)}` : ''}
-              {a.dueDate ? ` · due ${formatDateDisplay(a.dueDate)}` : ''}
-              {a.billId ? (
-                <>
-                  {' · '}
-                  <Link href={routes.utilityBill(householdId, a.billId)} className="underline">
-                    Open
-                  </Link>
-                </>
-              ) : null}
-            </li>
-          ))}
-        </ul>
+        <Card className="md:col-span-2">
+          <CardHeader>
+            <CardTitle className="text-base">Needs attention</CardTitle>
+          </CardHeader>
+          <CardContent>
+            <ul className="space-y-2 text-sm">
+              {billAlerts.map((a) => (
+                <li
+                  key={`${a.type}-${a.billId ?? a.name}`}
+                  className="flex flex-wrap items-center gap-2"
+                >
+                  <StatusBadge status={a.type === 'OVERDUE_BILL' ? 'OVERDUE' : 'HIGH'} />
+                  <span>{a.name}</span>
+                  {a.outstanding ? (
+                    <span className="text-muted-foreground">{formatMoneyDisplay(a.outstanding)}</span>
+                  ) : null}
+                  {a.dueDate ? (
+                    <span className="text-muted-foreground">due {formatDateDisplay(a.dueDate)}</span>
+                  ) : null}
+                  {a.billId ? (
+                    <Button asChild variant="link" size="sm">
+                      <Link href={routes.utilityBill(householdId, a.billId)}>Open</Link>
+                    </Button>
+                  ) : null}
+                </li>
+              ))}
+            </ul>
+          </CardContent>
+        </Card>
       ) : null}
     </section>
   );
@@ -185,7 +213,10 @@ export function DashboardScreen({ householdId }: Props) {
     return (
       <div>
         {header}
-        <p className="text-sm text-muted-foreground">Loading dashboard…</p>
+        <div className="grid gap-4 md:grid-cols-2">
+          <Skeleton className="h-36" />
+          <Skeleton className="h-36" />
+        </div>
       </div>
     );
   }
@@ -474,6 +505,11 @@ export function DashboardScreen({ householdId }: Props) {
             <EmptyState
               title="No expenses yet"
               body="Record your first expense and it will show up here."
+              action={
+                <Button asChild>
+                  <Link href={routes.newExpense(householdId)}>Add expense</Link>
+                </Button>
+              }
             />
           )}
         </section>

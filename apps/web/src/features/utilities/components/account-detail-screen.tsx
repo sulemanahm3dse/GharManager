@@ -5,6 +5,11 @@ import { useState } from 'react';
 import { todayInTimezone } from '@gharmanager/shared';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
+import { Checkbox } from '@/components/ui/checkbox';
+import { Label } from '@/components/ui/label';
+import { ConfirmDialog } from '@/components/feedback/confirm-dialog';
+import { StatusBadge } from '@/components/feedback/status-badge';
 import { PageHeader } from '@/components/layout/page-header';
 import { EmptyState } from '@/components/feedback/empty-state';
 import { ErrorState } from '@/components/feedback/error-state';
@@ -40,6 +45,7 @@ export function AccountDetailScreen({ householdId, accountId }: Props) {
   const [isReset, setIsReset] = useState(false);
   const [readingError, setReadingError] = useState<string | null>(null);
   const [archiveError, setArchiveError] = useState<string | null>(null);
+  const [archiveOpen, setArchiveOpen] = useState(false);
 
   if (account.isError) {
     return <ErrorState title="Account not found" body="It may have been removed or you lack access." />;
@@ -99,10 +105,14 @@ export function AccountDetailScreen({ householdId, accountId }: Props) {
       ) : null}
 
       <section className="space-y-3">
-        <h2 className="font-display text-xl">Analysis (Billed)</h2>
-        <p className="text-sm text-muted-foreground">
-          Seasonal and cost-per-unit trends from bills and readings. Billed amounts are not spending.
-        </p>
+        <Card>
+          <CardHeader>
+            <CardTitle>Analysis (Billed)</CardTitle>
+            <CardDescription>
+              Seasonal and cost-per-unit trends from bills and readings. Billed amounts are not spending.
+            </CardDescription>
+          </CardHeader>
+          <CardContent className="space-y-4">
         {analysis.isError ? (
           <p className="text-sm text-muted-foreground">Could not load analysis.</p>
         ) : !analysis.data ? (
@@ -163,9 +173,7 @@ export function AccountDetailScreen({ householdId, accountId }: Props) {
                       className="font-medium hover:underline"
                     >
                       {formatDateDisplay(p.periodStart)}–{formatDateDisplay(p.periodEnd)}
-                      {p.isUnusuallyHigh ? (
-                        <span className="ml-2 text-warning">High</span>
-                      ) : null}
+                      {p.isUnusuallyHigh ? <StatusBadge status="HIGH" className="ms-2" /> : null}
                       {p.gapBefore ? (
                         <span className="ml-2 text-muted-foreground">Gap</span>
                       ) : null}
@@ -194,6 +202,8 @@ export function AccountDetailScreen({ householdId, accountId }: Props) {
             </ul>
           </div>
         )}
+          </CardContent>
+        </Card>
       </section>
 
       <section className="space-y-3 border-t border-border pt-8">
@@ -263,14 +273,16 @@ export function AccountDetailScreen({ householdId, accountId }: Props) {
                 onChange={(e) => setReadingValue(e.target.value)}
               />
             </label>
-            <label className="flex items-center gap-2 text-sm">
-              <input
-                type="checkbox"
+            <div className="flex items-center gap-2 text-sm">
+              <Checkbox
+                id="meter-reset"
                 checked={isReset}
-                onChange={(e) => setIsReset(e.target.checked)}
+                onCheckedChange={(v) => setIsReset(v === true)}
               />
-              Meter was reset
-            </label>
+              <Label htmlFor="meter-reset" className="font-normal">
+                Meter was reset
+              </Label>
+            </div>
             {readingError ? <p className="text-sm text-danger">{readingError}</p> : null}
             <Button type="submit" disabled={createReading.isPending}>
               Save reading
@@ -288,18 +300,27 @@ export function AccountDetailScreen({ householdId, accountId }: Props) {
           {archiveError ? <p className="text-sm text-danger">{archiveError}</p> : null}
           <Button
             type="button"
-            variant="outline"
+            variant="destructive"
             disabled={archive.isPending}
-            onClick={() => {
-              setArchiveError(null);
-              archive
-                .mutateAsync()
-                .then(() => undefined)
-                .catch((err: unknown) => setArchiveError(errorText(err, 'Could not archive.')));
-            }}
+            onClick={() => setArchiveOpen(true)}
           >
             Archive account
           </Button>
+          <ConfirmDialog
+            open={archiveOpen}
+            onOpenChange={setArchiveOpen}
+            title="Archive this account?"
+            description="Archived accounts leave the default list. Existing bills stay available."
+            confirmLabel="Archive"
+            destructive
+            onConfirm={() => {
+              setArchiveError(null);
+              archive
+                .mutateAsync()
+                .then(() => setArchiveOpen(false))
+                .catch((err: unknown) => setArchiveError(errorText(err, 'Could not archive.')));
+            }}
+          />
         </section>
       ) : null}
     </div>

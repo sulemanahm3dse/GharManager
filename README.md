@@ -148,4 +148,3 @@ One backend process, one database, one file store. Scheduled jobs run inside the
 ## The rule to remember
 
 `expenses` is the **single source of truth for actual cash outflow**. A utility payment, grocery trip, recurring confirmation, or completed maintenance job creates its own record **and** one linked expense in the same database transaction. A bill is a liability, never spending. Reports and budgets read only active expenses. See `docs/17-business-rules.md`.
-# GharManager

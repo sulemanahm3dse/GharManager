@@ -4,6 +4,8 @@ import Link from 'next/link';
 import { useMemo, useState } from 'react';
 import { type BillStatus, UTILITY_TYPES, addMoney, compareMoney } from '@gharmanager/shared';
 import { Button } from '@/components/ui/button';
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import { StatusBadge } from '@/components/feedback/status-badge';
 import { PageHeader } from '@/components/layout/page-header';
 import { EmptyState } from '@/components/feedback/empty-state';
 import { ErrorState } from '@/components/feedback/error-state';
@@ -67,12 +69,8 @@ function BillRow({ householdId, bill }: { householdId: string; bill: UtilityBill
       <div>
         <p className="font-medium">
           {bill.account.nickname}
-          {bill.isUnusuallyHigh ? (
-            <span className="ml-2 text-sm font-normal text-warning">High</span>
-          ) : null}
-          {bill.isOverdue ? (
-            <span className="ml-2 text-sm font-normal text-danger">Overdue</span>
-          ) : null}
+          {bill.isUnusuallyHigh ? <StatusBadge status="HIGH" className="ms-2" /> : null}
+          {bill.isOverdue ? <StatusBadge status="OVERDUE" className="ms-2" /> : null}
         </p>
         <p className="text-sm text-muted-foreground">
           Due {formatDateDisplay(bill.dueDate)} · {statusLabel(bill.status)} ·{' '}
@@ -138,25 +136,13 @@ export function UtilitiesScreen({ householdId }: Props) {
         </div>
       </div>
 
-      <div className="flex gap-2 border-b border-border">
-        {(['accounts', 'bills'] as const).map((key) => (
-          <button
-            key={key}
-            type="button"
-            className={`min-h-11 px-3 text-sm ${
-              tab === key
-                ? 'border-b-2 border-primary font-medium text-foreground'
-                : 'text-muted-foreground hover:text-foreground'
-            }`}
-            onClick={() => setTab(key)}
-          >
-            {key === 'accounts' ? 'Accounts' : 'Bills'}
-          </button>
-        ))}
-      </div>
-
-      {tab === 'accounts' ? (
-        accounts.isError ? (
+      <Tabs value={tab} onValueChange={(v) => setTab(v as Tab)}>
+        <TabsList>
+          <TabsTrigger value="accounts">Accounts</TabsTrigger>
+          <TabsTrigger value="bills">Bills</TabsTrigger>
+        </TabsList>
+        <TabsContent value="accounts">
+        {accounts.isError ? (
           <ErrorState body="Could not load utility accounts." />
         ) : !accounts.data ? (
           <p className="text-sm text-muted-foreground">Loading accounts…</p>
@@ -164,6 +150,11 @@ export function UtilitiesScreen({ householdId }: Props) {
           <EmptyState
             title="No utility accounts yet"
             body="Add your first electricity, gas, water, internet, or mobile account."
+            action={
+              <Button asChild>
+                <Link href={routes.newUtilityAccount(householdId)}>Add account</Link>
+              </Button>
+            }
           />
         ) : (
           <ul className="space-y-3">
@@ -202,8 +193,9 @@ export function UtilitiesScreen({ householdId }: Props) {
               );
             })}
           </ul>
-        )
-      ) : (
+        )}
+        </TabsContent>
+        <TabsContent value="bills">
         <div className="space-y-4">
           <div className="flex flex-wrap gap-2">
             {(['ALL', 'UNPAID', 'OVERDUE', 'PAID', 'HIGH'] as const).map((f) => (
@@ -251,7 +243,8 @@ export function UtilitiesScreen({ householdId }: Props) {
             </div>
           )}
         </div>
-      )}
+        </TabsContent>
+      </Tabs>
     </div>
   );
 }

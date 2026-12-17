@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { can } from '@gharmanager/shared';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
+import { SelectField } from '@/components/forms/select-field';
 import { PageHeader } from '@/components/layout/page-header';
 import { EmptyState } from '@/components/feedback/empty-state';
 import { useHousehold } from '@/features/households/api/households';
@@ -65,19 +66,19 @@ export function MembersScreen({ householdId }: { householdId: string }) {
             </div>
             <div className="flex flex-wrap gap-2">
               {can(role, 'members.change_role') && m.role !== 'OWNER' ? (
-                <select
-                  className="h-11 rounded-md border border-border bg-background px-2 text-sm"
+                <SelectField
                   value={m.role}
-                  onChange={(e) =>
+                  onValueChange={(v) =>
                     void updateMember.mutateAsync({
                       memberId: m.id,
-                      role: e.target.value as 'ADMIN' | 'MEMBER',
+                      role: v as 'ADMIN' | 'MEMBER',
                     })
                   }
-                >
-                  <option value="ADMIN">ADMIN</option>
-                  <option value="MEMBER">MEMBER</option>
-                </select>
+                  items={[
+                    { value: 'ADMIN', label: 'Admin' },
+                    { value: 'MEMBER', label: 'Member' },
+                  ]}
+                />
               ) : null}
               {can(role, 'members.remove') && m.role !== 'OWNER' && m.userId !== me?.user.id ? (
                 <Button
@@ -98,14 +99,14 @@ export function MembersScreen({ householdId }: { householdId: string }) {
         <section className="space-y-4">
           <h2 className="font-display text-xl">Invite someone</h2>
           <form className="flex flex-col gap-3 sm:flex-row" onSubmit={onInvite}>
-            <select
-              className="h-11 rounded-md border border-border bg-background px-2 text-sm"
+            <SelectField
               value={inviteRole}
-              onChange={(e) => setInviteRole(e.target.value as 'ADMIN' | 'MEMBER')}
-            >
-              {role === 'OWNER' ? <option value="ADMIN">ADMIN</option> : null}
-              <option value="MEMBER">MEMBER</option>
-            </select>
+              onValueChange={(v) => setInviteRole(v as 'ADMIN' | 'MEMBER')}
+              items={[
+                ...(role === 'OWNER' ? [{ value: 'ADMIN', label: 'Admin' }] : []),
+                { value: 'MEMBER', label: 'Member' },
+              ]}
+            />
             <Input
               type="email"
               placeholder="Email (optional)"

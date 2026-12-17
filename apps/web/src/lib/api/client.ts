@@ -10,6 +10,29 @@ type ApiClientOptions = {
   signal?: AbortSignal;
 };
 
+let refreshPromise: Promise<boolean> | null = null;
+
+async function refreshSession(): Promise<boolean> {
+  if (!refreshPromise) {
+    refreshPromise = fetch(`${env.NEXT_PUBLIC_API_BASE_URL}/auth/refresh`, {
+      method: 'POST',
+      credentials: 'include',
+      headers: {
+        Accept: 'application/json',
+        [CSRF_HEADER]: CSRF_VALUE,
+      },
+    })
+      .then((res) => res.ok)
+      .catch(() => false)
+      .finally(() => {
+        refreshPromise = null;
+      });
+  }
+  return refreshPromise;
+}
+
+const SKIP_REFRESH_PATHS = ['/auth/refresh', '/auth/login', '/auth/register'];
+
 export async function apiClient<T>(path: string, options: ApiClientOptions = {}): Promise<T> {
   const method = options.method ?? (options.body ? 'POST' : 'GET');
   const headers: Record<string, string> = {
@@ -25,13 +48,23 @@ export async function apiClient<T>(path: string, options: ApiClientOptions = {})
     headers['Idempotency-Key'] = options.idempotencyKey;
   }
 
-  const response = await fetch(`${env.NEXT_PUBLIC_API_BASE_URL}${path}`, {
-    method,
-    credentials: 'include',
-    headers,
-    body: options.body === undefined ? undefined : JSON.stringify(options.body),
-    signal: options.signal,
-  });
+  const doFetch = () =>
+    fetch(`${env.NEXT_PUBLIC_API_BASE_URL}${path}`, {
+      method,
+      credentials: 'include',
+      headers,
+      body: options.body === undefined ? undefined : JSON.stringify(options.body),
+      signal: options.signal,
+    });
+
+  let response = await doFetch();
+
+  if (response.status === 401 && !SKIP_REFRESH_PATHS.includes(path)) {
+    const refreshed = await refreshSession();
+    if (refreshed) {
+      response = await doFetch();
+    }
+  }
 
   if (response.status === 204) {
     return undefined as T;

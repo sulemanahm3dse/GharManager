@@ -13,7 +13,9 @@ import {
   yearMonthOf,
 } from '@gharmanager/shared';
 import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
+import { MonthPicker } from '@/components/forms/month-picker';
+import { Card, CardContent } from '@/components/ui/card';
+import { SelectField } from '@/components/forms/select-field';
 import { PageHeader } from '@/components/layout/page-header';
 import { EmptyState } from '@/components/feedback/empty-state';
 import { ErrorState } from '@/components/feedback/error-state';
@@ -72,12 +74,11 @@ export function ExpensesScreen({ householdId, initialMonth }: Props) {
           >
             ←
           </Button>
-          <Input
-            type="month"
+          <MonthPicker
             aria-label="Month"
             className="w-44"
             value={month}
-            onChange={(e) => changeMonth(e.target.value)}
+            onChange={changeMonth}
           />
           <Button
             type="button"
@@ -89,41 +90,39 @@ export function ExpensesScreen({ householdId, initialMonth }: Props) {
             →
           </Button>
         </div>
-        <select
+        <SelectField
           aria-label="Category"
-          className="h-11 rounded-md border border-border bg-background px-2 text-sm"
           value={categoryId}
-          onChange={(e) => setCategoryId(e.target.value)}
-        >
-          <option value="">All categories</option>
-          {categories.data?.data.map((c) => (
-            <option key={c.id} value={c.id}>
-              {c.name}
-              {c.archived ? ' (archived)' : ''}
-            </option>
-          ))}
-        </select>
-        <select
+          onValueChange={setCategoryId}
+          emptyLabel="All categories"
+          items={(categories.data?.data ?? []).map((c) => ({
+            value: c.id,
+            label: c.archived ? `${c.name} (archived)` : c.name,
+          }))}
+        />
+        <SelectField
           aria-label="Status"
-          className="h-11 rounded-md border border-border bg-background px-2 text-sm"
           value={status}
-          onChange={(e) => setStatus(e.target.value as 'ACTIVE' | 'VOID')}
-        >
-          <option value="ACTIVE">Active</option>
-          <option value="VOID">Voided</option>
-        </select>
+          onValueChange={(v) => setStatus(v as 'ACTIVE' | 'VOID')}
+          items={[
+            { value: 'ACTIVE', label: 'Active' },
+            { value: 'VOID', label: 'Voided' },
+          ]}
+        />
       </div>
 
       {totals ? (
-        <section className="space-y-1 border-b border-border pb-4">
-          <p className="text-sm text-muted-foreground">
-            {status === 'ACTIVE' ? 'Spent' : 'Voided'} in {formatMonthDisplay(month)}
-          </p>
-          <p className="font-display text-3xl">{formatMoneyDisplay(totals.sum)}</p>
-          <p className="text-sm text-muted-foreground">
-            {totals.count} {totals.count === 1 ? 'expense' : 'expenses'}
-          </p>
-        </section>
+        <Card>
+          <CardContent className="space-y-1 pt-5">
+            <p className="text-sm text-muted-foreground">
+              {status === 'ACTIVE' ? 'Spent' : 'Voided'} in {formatMonthDisplay(month)}
+            </p>
+            <p className="font-display text-3xl">{formatMoneyDisplay(totals.sum)}</p>
+            <p className="text-sm text-muted-foreground">
+              {totals.count} {totals.count === 1 ? 'expense' : 'expenses'}
+            </p>
+          </CardContent>
+        </Card>
       ) : null}
 
       {expenses.isError ? (

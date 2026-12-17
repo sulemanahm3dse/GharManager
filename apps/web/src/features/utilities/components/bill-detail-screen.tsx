@@ -14,6 +14,8 @@ import { PageHeader } from '@/components/layout/page-header';
 import { ErrorState } from '@/components/feedback/error-state';
 import { DateField } from '@/components/forms/date-field';
 import { MoneyInput } from '@/components/forms/money-input';
+import { SelectField } from '@/components/forms/select-field';
+import { StatusBadge } from '@/components/feedback/status-badge';
 import { routes } from '@/config/routes';
 import { useIdempotencyKey } from '@/hooks/use-idempotency-key';
 import { errorText } from '@/lib/api/errors';
@@ -214,33 +216,26 @@ export function BillDetailScreen({ householdId, billId }: Props) {
             </label>
             <label className="block space-y-2 text-sm">
               <span>Payment method (optional)</span>
-              <select
-                className="h-11 w-full rounded-md border border-border bg-background px-2"
+              <SelectField
+                className="w-full"
                 value={paymentMethodId}
-                onChange={(e) => setPaymentMethodId(e.target.value)}
-              >
-                <option value="">None</option>
-                {methodOptions.map((m) => (
-                  <option key={m.id} value={m.id}>
-                    {m.name}
-                  </option>
-                ))}
-              </select>
+                onValueChange={setPaymentMethodId}
+                emptyLabel="None"
+                items={methodOptions.map((m) => ({ value: m.id, label: m.name }))}
+              />
             </label>
             <label className="block space-y-2 text-sm">
               <span>Paid by (optional)</span>
-              <select
-                className="h-11 w-full rounded-md border border-border bg-background px-2"
+              <SelectField
+                className="w-full"
                 value={paidByMemberId}
-                onChange={(e) => setPaidByMemberId(e.target.value)}
-              >
-                <option value="">None</option>
-                {(members.data?.data ?? []).map((m) => (
-                  <option key={m.id} value={m.id}>
-                    {m.displayName ?? m.fullName}
-                  </option>
-                ))}
-              </select>
+                onValueChange={setPaidByMemberId}
+                emptyLabel="None"
+                items={(members.data?.data ?? []).map((m) => ({
+                  value: m.id,
+                  label: m.displayName ?? m.fullName ?? 'Member',
+                }))}
+              />
             </label>
             <label className="block space-y-2 text-sm">
               <span>Reference (optional)</span>

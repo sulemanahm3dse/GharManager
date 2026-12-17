@@ -5,6 +5,9 @@ import { useState } from 'react';
 import { can } from '@gharmanager/shared';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
+import { Checkbox } from '@/components/ui/checkbox';
+import { Label } from '@/components/ui/label';
+import { SelectField } from '@/components/forms/select-field';
 import { PageHeader } from '@/components/layout/page-header';
 import { useMembers } from '@/features/members/api/members';
 import { useRouter } from 'next/navigation';
@@ -40,7 +43,7 @@ export function SettingsScreen({ householdId }: { householdId: string }) {
   const autoValue = name ? autoCopy : hh.autoCopyBudget;
 
   return (
-    <div className="space-y-10">
+    <div className="space-y-8">
       <PageHeader title="Household settings" description="Name, budget defaults, and ownership." />
 
       {can(role, 'household.update') ? (
@@ -62,17 +65,17 @@ export function SettingsScreen({ householdId }: { householdId: string }) {
               maxLength={60}
             />
           </label>
-          <label className="flex items-center gap-2 text-sm">
-            <input
-              type="checkbox"
+          <div className="flex items-center gap-2 text-sm">
+            <Checkbox
+              id="auto-copy-budget"
               checked={name ? autoCopy : hh.autoCopyBudget}
-              onChange={(e) => {
+              onCheckedChange={(v) => {
                 setName(name || hh.name);
-                setAutoCopy(e.target.checked);
+                setAutoCopy(v === true);
               }}
             />
-            Auto-copy monthly budget
-          </label>
+            <Label htmlFor="auto-copy-budget">Auto-copy monthly budget</Label>
+          </div>
           <Button type="submit" disabled={update.isPending}>
             Save settings
           </Button>
@@ -96,20 +99,18 @@ export function SettingsScreen({ householdId }: { householdId: string }) {
           <h2 className="font-display text-xl text-danger">Transfer ownership</h2>
           <label className="block space-y-2 text-sm">
             <span>New owner</span>
-            <select
-              className="h-11 w-full rounded-md border border-border bg-background px-2"
+            <SelectField
+              className="w-full"
               value={targetMemberId}
-              onChange={(e) => setTargetMemberId(e.target.value)}
-            >
-              <option value="">Select member</option>
-              {members.data?.data
+              onValueChange={setTargetMemberId}
+              emptyLabel="Select member"
+              items={(members.data?.data ?? [])
                 .filter((m) => m.role !== 'OWNER')
-                .map((m) => (
-                  <option key={m.id} value={m.id}>
-                    {m.displayName ?? m.fullName} ({m.role})
-                  </option>
-                ))}
-            </select>
+                .map((m) => ({
+                  value: m.id,
+                  label: `${m.displayName ?? m.fullName} (${m.role})`,
+                }))}
+            />
           </label>
           <label className="block space-y-2 text-sm">
             <span>Confirm with your password</span>

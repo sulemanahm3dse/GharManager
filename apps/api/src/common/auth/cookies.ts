@@ -15,7 +15,7 @@ export function setAuthCookies(
     httpOnly: true,
     secure,
     sameSite: 'lax',
-    path: '/api',
+    path: '/',
     maxAge: 15 * 60 * 1000,
   });
   res.cookie(REFRESH_COOKIE, refreshToken, {
@@ -29,7 +29,7 @@ export function setAuthCookies(
 
 export function clearAuthCookies(res: Response): void {
   const secure = isProd();
-  res.clearCookie(ACCESS_COOKIE, { path: '/api', httpOnly: true, secure, sameSite: 'lax' });
+  res.clearCookie(ACCESS_COOKIE, { path: '/', httpOnly: true, secure, sameSite: 'lax' });
   res.clearCookie(REFRESH_COOKIE, {
     path: '/api/v1/auth',
     httpOnly: true,

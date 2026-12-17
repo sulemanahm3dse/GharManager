@@ -3,6 +3,9 @@
 import { useEffect, useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
+import { Switch } from '@/components/ui/switch';
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { ApiError, errorText } from '@/lib/api/errors';
 import {
   useNotificationPreferences,
@@ -113,24 +116,28 @@ export function NotificationPrefsSection({
   }
 
   return (
-    <form className="space-y-4 rounded-md border border-border p-4" onSubmit={onSave}>
-      <h3 className="font-medium">{householdName}</h3>
-      <label className="flex items-center gap-2 text-sm">
-        <input
-          type="checkbox"
+    <form className="space-y-4" onSubmit={onSave}>
+      <Card>
+        <CardHeader>
+          <CardTitle className="text-base">{householdName}</CardTitle>
+        </CardHeader>
+        <CardContent className="space-y-4">
+      <div className="flex items-center justify-between gap-3 text-sm">
+        <Label htmlFor={`push-${householdName}`}>Push notifications</Label>
+        <Switch
+          id={`push-${householdName}`}
           checked={pushEnabled}
-          onChange={(e) => setPushEnabled(e.target.checked)}
+          onCheckedChange={setPushEnabled}
         />
-        Push notifications
-      </label>
-      <label className="flex items-center gap-2 text-sm">
-        <input
-          type="checkbox"
+      </div>
+      <div className="flex items-center justify-between gap-3 text-sm">
+        <Label htmlFor={`email-${householdName}`}>Email notifications</Label>
+        <Switch
+          id={`email-${householdName}`}
           checked={emailEnabled}
-          onChange={(e) => setEmailEnabled(e.target.checked)}
+          onCheckedChange={setEmailEnabled}
         />
-        Email notifications
-      </label>
+      </div>
       <label className="block space-y-2 text-sm">
         <span>Bill reminder lead days (1–14)</span>
         <Input
@@ -160,6 +167,8 @@ export function NotificationPrefsSection({
       <Button type="submit" size="sm" disabled={update.isPending}>
         Save
       </Button>
+        </CardContent>
+      </Card>
     </form>
   );
 }

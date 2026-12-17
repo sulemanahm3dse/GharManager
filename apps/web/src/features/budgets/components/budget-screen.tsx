@@ -16,6 +16,10 @@ import {
 } from '@gharmanager/shared';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
+import { MonthPicker } from '@/components/forms/month-picker';
+import { Label } from '@/components/ui/label';
+import { Switch } from '@/components/ui/switch';
+import { StatusBadge } from '@/components/feedback/status-badge';
 import { PageHeader } from '@/components/layout/page-header';
 import { EmptyState } from '@/components/feedback/empty-state';
 import { ErrorState } from '@/components/feedback/error-state';
@@ -131,16 +135,18 @@ function BudgetForm({
                 />
               </label>
               {hasLimit ? (
-                <label className="flex items-center gap-2 text-sm text-muted-foreground">
-                  <input
-                    type="checkbox"
+                <div className="flex items-center justify-between gap-2 text-sm text-muted-foreground">
+                  <Label htmlFor={`rollover-${c.id}`} className="font-normal">
+                    Roll unused into next month
+                  </Label>
+                  <Switch
+                    id={`rollover-${c.id}`}
                     checked={Boolean(rollover[c.id])}
-                    onChange={(e) =>
-                      setRollover((prev) => ({ ...prev, [c.id]: e.target.checked }))
+                    onCheckedChange={(on) =>
+                      setRollover((prev) => ({ ...prev, [c.id]: on }))
                     }
                   />
-                  Roll unused into next month
-                </label>
+                </div>
               ) : null}
             </div>
           );
@@ -176,10 +182,7 @@ function BudgetSummary({ budget }: { budget: BudgetView }) {
               of {formatMoneyDisplay(headlineTotal)}
             </span>
           </p>
-          <p className="text-sm text-muted-foreground">
-            {budget.utilizationPct !== null ? `${budget.utilizationPct}% · ` : ''}
-            {budgetStatusText(budget.status)}
-          </p>
+          <StatusBadge status={budget.status} />
         </div>
         <UtilizationBar pct={budget.utilizationPct} status={budget.status} label="Total budget used" />
         <p className="text-sm text-muted-foreground">
@@ -205,8 +208,9 @@ function BudgetSummary({ budget }: { budget: BudgetView }) {
                     {c.name}
                     {c.archived ? <span className="text-muted-foreground"> (archived)</span> : null}
                     {c.rolloverEnabled ? (
-                      <span className="ml-2 text-xs font-normal text-muted-foreground">Rollover</span>
+                      <span className="ms-2 text-xs font-normal text-muted-foreground">Rollover</span>
                     ) : null}
+                    <StatusBadge status={c.status} className="ms-2 align-middle" />
                   </span>
                   <span className="text-muted-foreground">
                     {formatMoneyDisplay(c.spent)} of {formatMoneyDisplay(effective)}
@@ -269,12 +273,11 @@ export function BudgetScreen({ householdId }: { householdId: string }) {
         >
           ←
         </Button>
-        <Input
-          type="month"
+        <MonthPicker
           aria-label="Month"
           className="w-44"
           value={month}
-          onChange={(e) => changeMonth(e.target.value)}
+          onChange={changeMonth}
         />
         <Button
           type="button"

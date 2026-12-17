@@ -5,6 +5,9 @@ import { useState } from 'react';
 import { PAYMENT_METHOD_TYPES, type PaymentMethodType, can } from '@gharmanager/shared';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
+import { Checkbox } from '@/components/ui/checkbox';
+import { Label } from '@/components/ui/label';
+import { SelectField } from '@/components/forms/select-field';
 import { PageHeader } from '@/components/layout/page-header';
 import { EmptyState } from '@/components/feedback/empty-state';
 import { errorText } from '@/lib/api/errors';
@@ -151,14 +154,14 @@ export function CatalogScreen({ householdId }: { householdId: string }) {
         >
           ← Back to settings
         </Link>
-        <label className="flex items-center gap-2">
-          <input
-            type="checkbox"
+        <div className="flex items-center gap-2">
+          <Checkbox
+            id="show-archived"
             checked={showArchived}
-            onChange={(e) => setShowArchived(e.target.checked)}
+            onCheckedChange={(v) => setShowArchived(v === true)}
           />
-          Show archived
-        </label>
+          <Label htmlFor="show-archived">Show archived</Label>
+        </div>
       </div>
 
       <section className="space-y-4">
@@ -255,17 +258,14 @@ export function CatalogScreen({ householdId }: { householdId: string }) {
               onChange={(e) => setMethodName(e.target.value)}
               maxLength={40}
             />
-            <select
-              className="h-11 rounded-md border border-border bg-background px-2 text-sm"
+            <SelectField
               value={methodType}
-              onChange={(e) => setMethodType(e.target.value as PaymentMethodType)}
-            >
-              {PAYMENT_METHOD_TYPES.map((type) => (
-                <option key={type} value={type}>
-                  {TYPE_LABELS[type]}
-                </option>
-              ))}
-            </select>
+              onValueChange={(v) => setMethodType(v as PaymentMethodType)}
+              items={PAYMENT_METHOD_TYPES.map((type) => ({
+                value: type,
+                label: TYPE_LABELS[type],
+              }))}
+            />
             <Button type="submit" disabled={!methodName.trim() || createMethod.isPending}>
               Add method
             </Button>

@@ -6,6 +6,9 @@ import { useMemo, useState } from 'react';
 import { UTILITY_TYPES, type UtilityType } from '@gharmanager/shared';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
+import { Checkbox } from '@/components/ui/checkbox';
+import { Label } from '@/components/ui/label';
+import { SelectField } from '@/components/forms/select-field';
 import { PageHeader } from '@/components/layout/page-header';
 import { routes } from '@/config/routes';
 import { errorText } from '@/lib/api/errors';
@@ -86,30 +89,25 @@ export function NewAccountScreen({ householdId }: { householdId: string }) {
       <form className="max-w-xl space-y-4" onSubmit={onSubmit}>
         <label className="block space-y-2 text-sm">
           <span>Type</span>
-          <select
-            className="h-11 w-full rounded-md border border-border bg-background px-2"
+          <SelectField
+            className="w-full"
             value={utilityType}
-            onChange={(e) => {
-              setUtilityType(e.target.value as UtilityType);
+            onValueChange={(v) => {
+              setUtilityType(v as UtilityType);
               setProviderId('');
             }}
-          >
-            {UTILITY_TYPES.map((t) => (
-              <option key={t} value={t}>
-                {TYPE_LABEL[t]}
-              </option>
-            ))}
-          </select>
+            items={UTILITY_TYPES.map((t) => ({ value: t, label: TYPE_LABEL[t] }))}
+          />
         </label>
 
-        <label className="flex items-center gap-2 text-sm">
-          <input
-            type="checkbox"
+        <div className="flex items-center gap-2 text-sm">
+          <Checkbox
+            id="custom-provider"
             checked={useCustom}
-            onChange={(e) => setUseCustom(e.target.checked)}
+            onCheckedChange={(v) => setUseCustom(v === true)}
           />
-          Use a custom provider name
-        </label>
+          <Label htmlFor="custom-provider">Use a custom provider name</Label>
+        </div>
 
         {useCustom ? (
           <label className="block space-y-2 text-sm">
@@ -123,18 +121,13 @@ export function NewAccountScreen({ householdId }: { householdId: string }) {
         ) : (
           <label className="block space-y-2 text-sm">
             <span>Provider</span>
-            <select
-              className="h-11 w-full rounded-md border border-border bg-background px-2"
+            <SelectField
+              className="w-full"
               value={providerId}
-              onChange={(e) => setProviderId(e.target.value)}
-            >
-              <option value="">Select provider</option>
-              {providerOptions.map((p) => (
-                <option key={p.id} value={p.id}>
-                  {p.name}
-                </option>
-              ))}
-            </select>
+              onValueChange={setProviderId}
+              emptyLabel="Select provider"
+              items={providerOptions.map((p) => ({ value: p.id, label: p.name }))}
+            />
           </label>
         )}
 

@@ -1,6 +1,6 @@
 'use client';
 
-import { cn } from '@/lib/utils';
+import { Button } from '@/components/ui/button';
 
 type Option = { value: string; label: string };
 
@@ -18,22 +18,18 @@ export function ChoiceChips({ options, value, onChange, label, disabled }: Props
       {options.map((option) => {
         const selected = option.value === value;
         return (
-          <button
+          <Button
             key={option.value}
             type="button"
             role="radio"
             aria-checked={selected}
             disabled={disabled}
+            variant={selected ? 'default' : 'outline'}
+            className="rounded-full"
             onClick={() => onChange(option.value)}
-            className={cn(
-              'min-h-11 rounded-full border px-4 text-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary disabled:opacity-50',
-              selected
-                ? 'border-primary bg-primary text-primary-foreground'
-                : 'border-border bg-background hover:bg-muted',
-            )}
           >
             {option.label}
-          </button>
+          </Button>
         );
       })}
     </div>

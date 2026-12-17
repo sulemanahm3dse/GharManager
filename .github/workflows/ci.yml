@@ -38,49 +38,45 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - uses: pnpm/action-setup@v4
-        with:
-          version: 9
-
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-          cache: pnpm
+          cache: yarn
 
       - name: Install
-        run: pnpm install --frozen-lockfile
+        run: yarn install --frozen-lockfile
 
       - name: Build shared
-        run: pnpm --filter @gharmanager/shared build
+        run: yarn workspace @gharmanager/shared build
 
       - name: Lint
-        run: pnpm lint
+        run: yarn lint
 
       - name: Typecheck
-        run: pnpm typecheck
+        run: yarn typecheck
 
       - name: Unit tests
-        run: pnpm test
+        run: yarn test
 
       - name: Prisma migrate
-        run: pnpm --filter @gharmanager/api exec prisma migrate deploy
+        run: yarn workspace @gharmanager/api prisma migrate deploy
 
       - name: Prisma generate
-        run: pnpm --filter @gharmanager/api exec prisma generate
+        run: yarn workspace @gharmanager/api prisma generate
 
       - name: API e2e (auth + households)
-        run: pnpm --filter @gharmanager/api test:e2e
+        run: yarn workspace @gharmanager/api test:e2e
 
       - name: Build apps
-        run: pnpm build
+        run: yarn build
 
       - name: Install Playwright browser
-        run: pnpm --filter @gharmanager/web exec playwright install --with-deps chromium
+        run: yarn workspace @gharmanager/web playwright install --with-deps chromium
 
       - name: Start API
         run: |
           mkdir -p /tmp/gharmanager-uploads
-          pnpm --filter @gharmanager/api start &
+          yarn workspace @gharmanager/api start &
           for i in $(seq 1 30); do
             if curl -sf http://localhost:3001/api/v1/health/live; then exit 0; fi
             sleep 1
@@ -90,7 +86,7 @@ jobs:
 
       - name: Start web
         run: |
-          pnpm --filter @gharmanager/web start &
+          yarn workspace @gharmanager/web start &
           for i in $(seq 1 60); do
             if curl -sf http://localhost:3000 >/dev/null; then exit 0; fi
             sleep 1
@@ -99,7 +95,7 @@ jobs:
           exit 1
 
       - name: Playwright smoke
-        run: pnpm --filter @gharmanager/web test:e2e
+        run: yarn workspace @gharmanager/web test:e2e
         env:
           CI: true
           PLAYWRIGHT_BASE_URL: http://localhost:3000

@@ -14,6 +14,9 @@ import {
 } from '@gharmanager/shared';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
+import { MonthPicker } from '@/components/forms/month-picker';
+import { Skeleton } from '@/components/ui/skeleton';
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { PageHeader } from '@/components/layout/page-header';
 import { ErrorState } from '@/components/feedback/error-state';
 import { downloadFile } from '@/lib/api/download';
@@ -107,16 +110,25 @@ export function ReportsScreen({ householdId, initialMonth }: Props) {
         description="Monthly and yearly spent, trends, forecast, and recurring commitments."
       />
 
+      <Tabs defaultValue="monthly" className="space-y-6">
+        <TabsList className="h-auto flex-wrap">
+          <TabsTrigger value="monthly">Monthly</TabsTrigger>
+          <TabsTrigger value="forecast">Forecast</TabsTrigger>
+          <TabsTrigger value="yearly">Yearly</TabsTrigger>
+          <TabsTrigger value="trends">Trends</TabsTrigger>
+          <TabsTrigger value="recurring">Recurring</TabsTrigger>
+        </TabsList>
+        <TabsContent value="monthly" className="space-y-8">
+
       <div className="flex flex-wrap items-center gap-2">
         <Button type="button" variant="ghost" onClick={() => changeMonth(addMonths(month, -1))}>
           ←
         </Button>
-        <Input
-          type="month"
+        <MonthPicker
           aria-label="Month"
           className="w-44"
           value={month}
-          onChange={(e) => changeMonth(e.target.value)}
+          onChange={changeMonth}
         />
         <Button
           type="button"
@@ -142,7 +154,7 @@ export function ReportsScreen({ householdId, initialMonth }: Props) {
       {failed ? (
         <ErrorState body="Could not load the report for this month. Try again." />
       ) : loading ? (
-        <p className="text-sm text-muted-foreground">Loading report…</p>
+        <Skeleton className="h-40 w-full" />
       ) : (
         <>
           <section className="space-y-3">
@@ -280,8 +292,10 @@ export function ReportsScreen({ householdId, initialMonth }: Props) {
           </section>
         </>
       )}
+        </TabsContent>
 
-      <section className="space-y-4 border-t border-border pt-8">
+        <TabsContent value="forecast">
+      <section className="space-y-4">
         <div className="flex flex-wrap items-baseline justify-between gap-2">
           <h2 className="font-display text-xl">Forecast (Projected)</h2>
           <div className="flex flex-wrap items-center gap-2">
@@ -294,14 +308,11 @@ export function ReportsScreen({ householdId, initialMonth }: Props) {
             >
               ←
             </Button>
-            <Input
-              type="month"
+            <MonthPicker
               aria-label="Forecast month"
               className="w-44"
-              min={currentMonth}
-              max={addMonths(currentMonth, MAX_FORECAST_MONTHS_AHEAD)}
               value={forecastMonth}
-              onChange={(e) => changeForecastMonth(e.target.value)}
+              onChange={changeForecastMonth}
             />
             <Button
               type="button"
@@ -383,8 +394,10 @@ export function ReportsScreen({ householdId, initialMonth }: Props) {
           </div>
         )}
       </section>
+        </TabsContent>
 
-      <section className="space-y-4 border-t border-border pt-8">
+        <TabsContent value="yearly">
+      <section className="space-y-4">
         <div className="flex flex-wrap items-baseline justify-between gap-2">
           <h2 className="font-display text-xl">Yearly (Spent)</h2>
           <div className="flex flex-wrap items-center gap-2">
@@ -492,8 +505,10 @@ export function ReportsScreen({ householdId, initialMonth }: Props) {
           </div>
         )}
       </section>
+        </TabsContent>
 
-      <section className="space-y-4 border-t border-border pt-8">
+        <TabsContent value="trends">
+      <section className="space-y-4">
         <h2 className="font-display text-xl">Trends (Spent)</h2>
         <p className="text-sm text-muted-foreground">
           Last 12 complete months, with rising categories (≥10% for three months in a row, ≥ Rs
@@ -539,8 +554,10 @@ export function ReportsScreen({ householdId, initialMonth }: Props) {
           </div>
         )}
       </section>
+        </TabsContent>
 
-      <section className="space-y-4 border-t border-border pt-8">
+        <TabsContent value="recurring">
+      <section className="space-y-4">
         <h2 className="font-display text-xl">Recurring commitments</h2>
         {recurringSummary.isError ? (
           <ErrorState body="Could not load recurring summary." />
@@ -580,6 +597,8 @@ export function ReportsScreen({ householdId, initialMonth }: Props) {
           </div>
         )}
       </section>
+        </TabsContent>
+      </Tabs>
     </div>
   );
 }

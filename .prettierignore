@@ -3,6 +3,6 @@ node_modules
 dist
 .next
 coverage
-pnpm-lock.yaml
+yarn.lock
 apps/api/prisma/migrations
 docs

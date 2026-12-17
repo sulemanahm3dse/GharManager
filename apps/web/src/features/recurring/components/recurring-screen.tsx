@@ -8,6 +8,9 @@ import { PageHeader } from '@/components/layout/page-header';
 import { EmptyState } from '@/components/feedback/empty-state';
 import { DateField } from '@/components/forms/date-field';
 import { MoneyInput } from '@/components/forms/money-input';
+import { SelectField } from '@/components/forms/select-field';
+import { Checkbox } from '@/components/ui/checkbox';
+import { Label } from '@/components/ui/label';
 import { useIdempotencyKey } from '@/hooks/use-idempotency-key';
 import { errorText } from '@/lib/api/errors';
 import { formatDateDisplay } from '@/lib/format/date';
@@ -100,18 +103,13 @@ function CreateRuleForm({ householdId, today }: { householdId: string; today: st
       </label>
       <label className="block space-y-2 text-sm">
         <span>Category</span>
-        <select
-          className="h-11 w-full rounded-md border border-border bg-background px-2"
+        <SelectField
+          className="w-full"
           value={categoryId}
-          onChange={(e) => setCategoryId(e.target.value)}
-        >
-          <option value="">Select category</option>
-          {active.map((c) => (
-            <option key={c.id} value={c.id}>
-              {c.name}
-            </option>
-          ))}
-        </select>
+          onValueChange={setCategoryId}
+          emptyLabel="Select category"
+          items={active.map((c) => ({ value: c.id, label: c.name }))}
+        />
       </label>
       <label className="block space-y-2 text-sm">
         <span>Amount each month (PKR)</span>
@@ -134,14 +132,16 @@ function CreateRuleForm({ householdId, today }: { householdId: string; today: st
           <DateField value={startDate} onChange={setStartDate} />
         </label>
       </div>
-      <label className="flex items-center gap-2 text-sm">
-        <input
-          type="checkbox"
+      <div className="flex items-center gap-2 text-sm">
+        <Checkbox
+          id="auto-confirm"
           checked={autoConfirm}
-          onChange={(e) => setAutoConfirm(e.target.checked)}
+          onCheckedChange={(v) => setAutoConfirm(v === true)}
         />
-        Record automatically on the due date (no confirmation)
-      </label>
+        <Label htmlFor="auto-confirm">
+          Record automatically on the due date (no confirmation)
+        </Label>
+      </div>
       {error ? <p className="text-sm text-danger">{error}</p> : null}
       {message ? <p className="text-sm text-success">{message}</p> : null}
       <Button type="submit" disabled={create.isPending}>

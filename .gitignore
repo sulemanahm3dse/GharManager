@@ -15,4 +15,4 @@ test-results
 apps/api/prisma/*.db
 apps/api/prisma/*.db-journal
 
-.pnpm-store
+yarn-error.log

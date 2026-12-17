@@ -1,7 +1,11 @@
 {
   "name": "gharmanager",
   "private": true,
-  "packageManager": "pnpm@9.15.9",
+  "workspaces": [
+    "apps/*",
+    "packages/*"
+  ],
+  "packageManager": "yarn@1.22.22",
   "engines": {
     "node": ">=20"
   },
@@ -13,8 +17,8 @@
     "test": "turbo run test",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
-    "db:migrate": "pnpm --filter @gharmanager/api exec prisma migrate deploy",
-    "db:generate": "pnpm --filter @gharmanager/api exec prisma generate"
+    "db:migrate": "yarn workspace @gharmanager/api prisma migrate deploy",
+    "db:generate": "yarn workspace @gharmanager/api prisma generate"
   },
   "devDependencies": {
     "prettier": "^3.4.2",

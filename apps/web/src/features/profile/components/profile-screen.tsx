@@ -4,6 +4,8 @@ import { useState } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
+import { Checkbox } from '@/components/ui/checkbox';
+import { Label } from '@/components/ui/label';
 import { PageHeader } from '@/components/layout/page-header';
 import { useCurrentUser, useLogout } from '@/features/auth';
 import { NotificationPrefsSection } from '@/features/notifications';
@@ -68,7 +70,7 @@ export function ProfileScreen() {
   if (!data) return null;
 
   return (
-    <div className="mx-auto max-w-lg space-y-10">
+    <div className="space-y-8">
       <PageHeader title="Your profile" description={data.user.email} />
 
       <form
@@ -171,14 +173,16 @@ export function ProfileScreen() {
           <span>Type DELETE to confirm</span>
           <Input value={deleteConfirm} onChange={(e) => setDeleteConfirm(e.target.value)} />
         </label>
-        <label className="flex items-center gap-2 text-sm">
-          <input
-            type="checkbox"
+        <div className="flex items-center gap-2 text-sm">
+          <Checkbox
+            id="delete-sole"
             checked={deleteSole}
-            onChange={(e) => setDeleteSole(e.target.checked)}
+            onCheckedChange={(v) => setDeleteSole(v === true)}
           />
-          Also delete households I own alone
-        </label>
+          <Label htmlFor="delete-sole" className="font-normal">
+            Also delete households I own alone
+          </Label>
+        </div>
         {deleteError ? <p className="text-sm text-danger">{deleteError}</p> : null}
         {deleteInfo ? <p className="text-sm text-muted-foreground">{deleteInfo}</p> : null}
         <Button

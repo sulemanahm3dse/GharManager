@@ -16,6 +16,9 @@ import { EmptyState } from '@/components/feedback/empty-state';
 import { ErrorState } from '@/components/feedback/error-state';
 import { DateField } from '@/components/forms/date-field';
 import { MoneyInput } from '@/components/forms/money-input';
+import { SelectField } from '@/components/forms/select-field';
+import { Checkbox } from '@/components/ui/checkbox';
+import { Label } from '@/components/ui/label';
 import { routes } from '@/config/routes';
 import { errorText } from '@/lib/api/errors';
 import { formatDateDisplay } from '@/lib/format/date';
@@ -209,14 +212,14 @@ export function MaintenanceScreen({ householdId }: Props) {
             <DateField value={dueDate || today} onChange={setDueDate} />
           </div>
           <MoneyInput value={estimatedCost} onChange={setEstimatedCost} placeholder="Estimated cost" />
-          <label className="flex items-center gap-2 text-sm">
-            <input
-              type="checkbox"
+          <div className="flex items-center gap-2 text-sm">
+            <Checkbox
+              id="maint-recurring"
               checked={recurring}
-              onChange={(e) => setRecurring(e.target.checked)}
+              onCheckedChange={(v) => setRecurring(v === true)}
             />
-            Recurring
-          </label>
+            <Label htmlFor="maint-recurring">Recurring</Label>
+          </div>
           {recurring ? (
             <div className="flex flex-wrap gap-2">
               <Input
@@ -226,24 +229,24 @@ export function MaintenanceScreen({ householdId }: Props) {
                 inputMode="numeric"
                 aria-label="Every"
               />
-              <select
-                className="min-h-11 rounded-md border border-border bg-background px-3 text-sm"
+              <SelectField
                 value={unit}
-                onChange={(e) => setUnit(e.target.value as typeof unit)}
-              >
-                <option value="DAY">Day(s)</option>
-                <option value="WEEK">Week(s)</option>
-                <option value="MONTH">Month(s)</option>
-                <option value="YEAR">Year(s)</option>
-              </select>
-              <select
-                className="min-h-11 rounded-md border border-border bg-background px-3 text-sm"
+                onValueChange={(v) => setUnit(v as typeof unit)}
+                items={[
+                  { value: 'DAY', label: 'Day(s)' },
+                  { value: 'WEEK', label: 'Week(s)' },
+                  { value: 'MONTH', label: 'Month(s)' },
+                  { value: 'YEAR', label: 'Year(s)' },
+                ]}
+              />
+              <SelectField
                 value={basis}
-                onChange={(e) => setBasis(e.target.value as typeof basis)}
-              >
-                <option value="FROM_COMPLETION">From completion</option>
-                <option value="FIXED">Fixed calendar</option>
-              </select>
+                onValueChange={(v) => setBasis(v as typeof basis)}
+                items={[
+                  { value: 'FROM_COMPLETION', label: 'From completion' },
+                  { value: 'FIXED', label: 'Fixed calendar' },
+                ]}
+              />
             </div>
           ) : null}
           {error ? <p className="text-sm text-danger">{error}</p> : null}

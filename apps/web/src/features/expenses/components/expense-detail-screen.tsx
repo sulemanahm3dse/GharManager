@@ -15,6 +15,8 @@ import { PageHeader } from '@/components/layout/page-header';
 import { ErrorState } from '@/components/feedback/error-state';
 import { DateField } from '@/components/forms/date-field';
 import { MoneyInput } from '@/components/forms/money-input';
+import { SelectField } from '@/components/forms/select-field';
+import { Textarea } from '@/components/ui/textarea';
 import { routes } from '@/config/routes';
 import { errorText } from '@/lib/api/errors';
 import { formatDateDisplay } from '@/lib/format/date';
@@ -120,17 +122,12 @@ function EditExpenseForm({
       </label>
       <label className="block space-y-2 text-sm">
         <span>Category</span>
-        <select
-          className="h-11 w-full rounded-md border border-border bg-background px-2"
+        <SelectField
+          className="w-full"
           value={categoryId}
-          onChange={(e) => setCategoryId(e.target.value)}
-        >
-          {categoryOptions.map((c) => (
-            <option key={c.id} value={c.id}>
-              {c.name}
-            </option>
-          ))}
-        </select>
+          onValueChange={setCategoryId}
+          items={categoryOptions.map((c) => ({ value: c.id, label: c.name }))}
+        />
       </label>
       <label className="block space-y-2 text-sm">
         <span>Date</span>
@@ -138,33 +135,26 @@ function EditExpenseForm({
       </label>
       <label className="block space-y-2 text-sm">
         <span>Payment method</span>
-        <select
-          className="h-11 w-full rounded-md border border-border bg-background px-2"
+        <SelectField
+          className="w-full"
           value={paymentMethodId}
-          onChange={(e) => setPaymentMethodId(e.target.value)}
-        >
-          <option value="">Not specified</option>
-          {methodOptions.map((m) => (
-            <option key={m.id} value={m.id}>
-              {m.name}
-            </option>
-          ))}
-        </select>
+          onValueChange={setPaymentMethodId}
+          emptyLabel="Not specified"
+          items={methodOptions.map((m) => ({ value: m.id, label: m.name }))}
+        />
       </label>
       <label className="block space-y-2 text-sm">
         <span>Paid by</span>
-        <select
-          className="h-11 w-full rounded-md border border-border bg-background px-2"
+        <SelectField
+          className="w-full"
           value={paidByMemberId}
-          onChange={(e) => setPaidByMemberId(e.target.value)}
-        >
-          <option value="">Not specified</option>
-          {members.data?.data.map((m) => (
-            <option key={m.id} value={m.id}>
-              {m.displayName ?? m.fullName ?? 'Member'}
-            </option>
-          ))}
-        </select>
+          onValueChange={setPaidByMemberId}
+          emptyLabel="Not specified"
+          items={(members.data?.data ?? []).map((m) => ({
+            value: m.id,
+            label: m.displayName ?? m.fullName ?? 'Member',
+          }))}
+        />
       </label>
       <label className="block space-y-2 text-sm">
         <span>Description</span>
@@ -172,8 +162,7 @@ function EditExpenseForm({
       </label>
       <label className="block space-y-2 text-sm">
         <span>Notes</span>
-        <textarea
-          className="min-h-24 w-full rounded-md border border-border bg-background px-3 py-2 text-sm"
+        <Textarea
           value={notes}
           maxLength={2000}
           onChange={(e) => setNotes(e.target.value)}

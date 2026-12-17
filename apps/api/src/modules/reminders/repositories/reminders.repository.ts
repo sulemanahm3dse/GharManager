@@ -82,6 +82,15 @@ export class RemindersRepository {
     });
   }
 
+  listActiveSystem(
+    householdId: string,
+    db: DbClient = this.prisma,
+  ): Promise<Reminder[]> {
+    return db.reminder.findMany({
+      where: { householdId, status: 'ACTIVE', type: { not: 'CUSTOM' } },
+    });
+  }
+
   create(
     data: {
       id: string;

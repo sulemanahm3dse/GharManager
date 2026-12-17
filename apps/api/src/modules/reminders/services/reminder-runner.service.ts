@@ -5,7 +5,14 @@ import { ClockService } from '../../../common/clock/clock.service';
 import { HouseholdsRepository } from '../../households/repositories/households.repository';
 import { NotificationPreferencesRepository } from '../../notifications/repositories/notification-preferences.repository';
 import { NotificationsService } from '../../notifications/services/notifications.service';
+import {
+  EXPIRED_LAST_ERROR,
+  filterRecipientsA38,
+  isOccurrenceExpired,
+} from '../domain/source-actionable';
 import { ReminderOccurrencesRepository } from '../repositories/reminder-occurrences.repository';
+import { RemindersRepository } from '../repositories/reminders.repository';
+import { ReminderSourceService } from './reminder-source.service';
 import { ReminderSyncService } from './reminder-sync.service';
 
 const INTERVAL_MS = 60_000;
@@ -21,6 +28,8 @@ export class ReminderRunnerService implements OnModuleInit, OnModuleDestroy {
   constructor(
     private readonly sync: ReminderSyncService,
     private readonly occurrences: ReminderOccurrencesRepository,
+    private readonly reminders: RemindersRepository,
+    private readonly sources: ReminderSourceService,
     private readonly notifications: NotificationsService,
     private readonly prefs: NotificationPreferencesRepository,
     private readonly households: HouseholdsRepository,
@@ -56,19 +65,30 @@ export class ReminderRunnerService implements OnModuleInit, OnModuleDestroy {
   private async deliverDue() {
     const staleBefore = new Date(Date.now() - STALE_MS);
     const claimed = await this.occurrences.claimDue(CLAIM_BATCH, staleBefore);
+    const now = this.clock.now();
     for (const row of claimed) {
       try {
+        if (isOccurrenceExpired(row.scheduled_for, now)) {
+          await this.occurrences.markCancelled(row.id, EXPIRED_LAST_ERROR);
+          continue;
+        }
+
         const reminder = await this.occurrences.findReminder(row.reminder_id);
         if (!reminder || reminder.status !== 'ACTIVE') {
-          await this.occurrences.markDelivered(row.id);
+          await this.occurrences.markCancelled(row.id);
+          continue;
+        }
+
+        const actionable = await this.sources.isActionable(reminder);
+        if (!actionable) {
+          await this.occurrences.markCancelled(row.id);
+          await this.occurrences.cancelPendingForReminder(reminder.id);
+          await this.reminders.complete(reminder.id);
           continue;
         }
 
         const members = await this.households.listMembers(row.household_id, 'ACTIVE');
-        const recipients =
-          reminder.audience === 'MEMBER' && reminder.targetMemberId
-            ? members.filter((m) => m.id === reminder.targetMemberId)
-            : members;
+        const recipients = filterRecipientsA38(reminder, members);
 
         for (const member of recipients) {
           const pref = await this.prefs.getOrCreate(member.userId, row.household_id);

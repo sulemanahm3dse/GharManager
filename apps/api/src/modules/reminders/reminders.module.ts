@@ -12,6 +12,7 @@ import { ReminderOccurrencesRepository } from './repositories/reminder-occurrenc
 import { RemindersRepository } from './repositories/reminders.repository';
 import { CalendarService } from './services/calendar.service';
 import { ReminderRunnerService } from './services/reminder-runner.service';
+import { ReminderSourceService } from './services/reminder-source.service';
 import { ReminderSyncService } from './services/reminder-sync.service';
 import { RemindersService } from './services/reminders.service';
 
@@ -21,6 +22,7 @@ import { RemindersService } from './services/reminders.service';
   providers: [
     RemindersService,
     ReminderSyncService,
+    ReminderSourceService,
     ReminderRunnerService,
     CalendarService,
     RemindersRepository,

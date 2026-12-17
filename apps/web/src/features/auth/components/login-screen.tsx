@@ -5,7 +5,7 @@ import { useRouter, useSearchParams } from 'next/navigation';
 import { useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
-import { PageHeader } from '@/components/layout/page-header';
+import { AuthCardLayout } from './auth-card-layout';
 import { ApiError } from '@/lib/api/errors';
 import { t } from '@/lib/i18n/t';
 import { useLogin } from '../api/login';
@@ -44,26 +44,43 @@ export function LoginScreen() {
   }
 
   return (
-    <div className="mx-auto max-w-md">
-      <PageHeader title="Welcome back" description="Sign in to manage your household." />
+    <AuthCardLayout
+      title="Welcome back"
+      description="Sign in to manage your household."
+      footer={
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <Link href="/forgot-password" className="text-primary underline-offset-4 hover:underline">
+            Forgot password?
+          </Link>
+          <span>
+            No account yet?{' '}
+            <Link href="/register" className="text-primary underline-offset-4 hover:underline">
+              Create one
+            </Link>
+          </span>
+        </div>
+      }
+    >
       <form className="space-y-4" onSubmit={onSubmit}>
-        <label className="block space-y-2 text-sm">
+        <label className="block space-y-1.5 text-sm font-medium">
           <span>Email</span>
           <Input
             type="email"
             name="email"
             autoComplete="email"
+            placeholder="you@example.com"
             required
             value={email}
             onChange={(e) => setEmail(e.target.value)}
           />
         </label>
-        <label className="block space-y-2 text-sm">
+        <label className="block space-y-1.5 text-sm font-medium">
           <span>Password</span>
           <Input
             type="password"
             name="password"
             autoComplete="current-password"
+            placeholder="••••••••"
             required
             value={password}
             onChange={(e) => setPassword(e.target.value)}
@@ -74,18 +91,7 @@ export function LoginScreen() {
           {login.isPending ? 'Signing in…' : 'Log in'}
         </Button>
       </form>
-      <p className="mt-4 text-sm text-muted-foreground">
-        <Link href="/forgot-password" className="text-primary underline-offset-4 hover:underline">
-          Forgot password?
-        </Link>
-      </p>
-      <p className="mt-2 text-sm text-muted-foreground">
-        No account yet?{' '}
-        <Link href="/register" className="text-primary underline-offset-4 hover:underline">
-          Create one
-        </Link>
-      </p>
-    </div>
+    </AuthCardLayout>
   );
 }
 

@@ -15,6 +15,7 @@ import { PageHeader } from '@/components/layout/page-header';
 import { EmptyState } from '@/components/feedback/empty-state';
 import { DateField } from '@/components/forms/date-field';
 import { MoneyInput } from '@/components/forms/money-input';
+import { SelectField } from '@/components/forms/select-field';
 import { routes } from '@/config/routes';
 import { ApiError, errorText } from '@/lib/api/errors';
 import { useHousehold } from '@/features/households/api/households';
@@ -145,21 +146,19 @@ export function NewBillScreen({ householdId }: { householdId: string }) {
       <form className="max-w-xl space-y-4" onSubmit={onSubmit}>
         <label className="block space-y-2 text-sm">
           <span>Account</span>
-          <select
-            className="h-11 w-full rounded-md border border-border bg-background px-2"
+          <SelectField
+            className="w-full"
             value={utilityAccountId}
-            onChange={(e) => {
-              setUtilityAccountId(e.target.value);
+            onValueChange={(v) => {
+              setUtilityAccountId(v);
               setBillingPeriodStart('');
             }}
-          >
-            <option value="">Select account</option>
-            {activeAccounts.map((a) => (
-              <option key={a.id} value={a.id}>
-                {a.nickname} ({a.providerName})
-              </option>
-            ))}
-          </select>
+            emptyLabel="Select account"
+            items={activeAccounts.map((a) => ({
+              value: a.id,
+              label: `${a.nickname} (${a.providerName})`,
+            }))}
+          />
         </label>
 
         <div className="grid gap-4 sm:grid-cols-2">
